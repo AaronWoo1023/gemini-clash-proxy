@@ -10,6 +10,15 @@ import { parseSubscription } from './yaml.mjs';
 import { RuleEngine, normalizeHost } from './rules.mjs';
 import { connectTcp, connectUpstream } from './connectors.mjs';
 
+const APP_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    return pkg.version || '1.0.0';
+  } catch {
+    return '1.0.0';
+  }
+})();
+
 export class ProxyCore {
   constructor({ dataDir } = {}) {
     this.store = new ConfigStore(dataDir);
@@ -518,7 +527,7 @@ export class ProxyCore {
     const method = (options.method || 'GET').toUpperCase();
     const headers = { ...(options.headers || {}) };
     if (!headers['User-Agent'] && !headers['user-agent']) {
-      headers['User-Agent'] = 'gemini-clash-proxy/1.0.0';
+      headers['User-Agent'] = `gemini-clash-proxy/${APP_VERSION}`;
     }
     headers['Connection'] = 'close';
 
@@ -780,6 +789,7 @@ export class ProxyCore {
 
   getStateSnapshot() {
     return {
+      version: APP_VERSION,
       enabled: this.store.panel.enabled,
       mode: this.store.panel.mode,
       listenPort: this.store.panel.listenPort,

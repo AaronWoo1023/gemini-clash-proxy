@@ -69,7 +69,7 @@
   <div class="container">
     <header>
       <div>
-        <h1>gemini-clash-proxy</h1>
+        <h1>gemini-clash-proxy <span id="appVersion" class="badge">v1.0.0</span></h1>
         <div class="sub">按需本地代理面板 · 不修改系统代理 / WinHTTP · <span id="inboundInfo" class="mono"></span></div>
       </div>
       <div class="controls">
@@ -196,6 +196,9 @@
     }
 
     function renderState(s) {
+      if (s.version) {
+        document.getElementById('appVersion').textContent = `v${s.version}`;
+      }
       const toggleBtn = document.getElementById('toggleBtn');
       toggleBtn.textContent = s.enabled ? '代理：已开启' : '代理：已关闭';
       toggleBtn.className = s.enabled ? 'active' : 'primary';
