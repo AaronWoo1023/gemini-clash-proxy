@@ -226,19 +226,21 @@
         ? `⚠ ${diags.length} 条规则无法解析：${diags.map(d => d.line + ' (' + d.reason + ')').slice(0, 3).join('; ')}`
         : '';
 
+      const SUPPORTED_TYPES = new Set(['http', 'https', 'socks5', 'socks', 'trojan', 'ss']);
       document.getElementById('nodeCount').textContent = `${s.nodes.length} 个节点`;
       const nodesBody = document.getElementById('nodesBody');
       nodesBody.innerHTML = s.nodes.map((n) => {
         const isSel = n.name === s.selectedNode;
+        const supported = SUPPORTED_TYPES.has(String(n.type || '').toLowerCase());
         const lat = n.stats?.latencyMs != null ? `${n.stats.latencyMs} ms` : (n.stats?.error ? '失败' : '-');
         const bw = n.stats?.bandwidthMbps != null ? `${n.stats.bandwidthMbps} Mbps` : '-';
         return `<tr class="${isSel ? 'selected' : ''}">
           <td>${esc(n.name)}</td>
-          <td><span class="badge">${esc(n.type)}</span></td>
+          <td><span class="badge">${esc(n.type)}</span>${supported ? '' : ' <span class="badge bad">暂不支持转发</span>'}</td>
           <td class="mono">${esc(n.server)}:${esc(n.port)}</td>
           <td class="mono">${esc(lat)}</td>
           <td class="mono">${esc(bw)}</td>
-          <td><button type="button" data-select-node="${esc(n.name)}">${isSel ? '当前' : '选用'}</button></td>
+          <td><button type="button" data-select-node="${esc(n.name)}"${supported ? '' : ' disabled title="当前仅支持 http/https/socks5/trojan/ss"'}>${isSel ? '当前' : '选用'}</button></td>
         </tr>`;
       }).join('');
 
@@ -279,17 +281,35 @@
       }
     });
 
+    function showError(prefix, err) {
+      document.getElementById('testResult').textContent = `${prefix}: ${err?.message || err}`;
+    }
+
     document.getElementById('toggleBtn').onclick = async () => {
-      await api('/api/toggle', 'POST', {});
-      await loadState();
+      try {
+        await api('/api/toggle', 'POST', {});
+        await loadState();
+      } catch (err) {
+        showError('切换代理状态失败', err);
+      }
     };
 
     document.getElementById('modeSelect').onchange = async (e) => {
-      await api('/api/mode', 'POST', { mode: e.target.value });
-      await loadState();
+      try {
+        await api('/api/mode', 'POST', { mode: e.target.value });
+        await loadState();
+      } catch (err) {
+        showError('切换模式失败', err);
+      }
     };
 
-    document.getElementById('refreshStateBtn').onclick = () => loadState();
+    document.getElementById('refreshStateBtn').onclick = async () => {
+      try {
+        await loadState();
+      } catch (err) {
+        showError('刷新状态失败', err);
+      }
+    };
 
     document.getElementById('refreshSubBtn').onclick = async () => {
       const url = document.getElementById('subUrlInput').value.trim();
@@ -307,39 +327,59 @@
     document.getElementById('testConnBtn').onclick = async () => {
       const out = document.getElementById('testResult');
       out.textContent = '正在测试连通性...';
-      const data = await api('/api/test/connectivity', 'POST', {});
-      const r = data.result;
-      out.textContent = `直连: ${r.direct.ok ? r.direct.rttMs + 'ms' : r.direct.error} | 代理: ${r.proxy.ok ? r.proxy.latencyMs + 'ms' : r.proxy.error}`;
+      try {
+        const data = await api('/api/test/connectivity', 'POST', {});
+        const r = data.result;
+        out.textContent = `直连: ${r.direct.ok ? r.direct.rttMs + 'ms' : r.direct.error} | 代理: ${r.proxy.ok ? r.proxy.latencyMs + 'ms' : r.proxy.error}`;
+      } catch (err) {
+        showError('连通性测试失败', err);
+      }
     };
 
     document.getElementById('testLatencyBtn').onclick = async () => {
       const out = document.getElementById('testResult');
       out.textContent = '正在测试全部节点延迟...';
-      await api('/api/test/latency', 'POST', {});
-      out.textContent = '节点延迟测试完成';
-      await loadState();
+      try {
+        await api('/api/test/latency', 'POST', {});
+        out.textContent = '节点延迟测试完成';
+        await loadState();
+      } catch (err) {
+        showError('延迟测试失败', err);
+      }
     };
 
     document.getElementById('testBwBtn').onclick = async () => {
       const out = document.getElementById('testResult');
       out.textContent = '正在采样带宽（最多 8 秒）...';
-      const data = await api('/api/test/bandwidth', 'POST', {});
-      out.textContent = data.result.ok
-        ? `带宽: ${data.result.mbps} Mbps (${data.result.bytes} bytes / ${data.result.elapsedSec.toFixed(1)}s)`
-        : `测速失败: ${data.result.error}`;
-      await loadState();
+      try {
+        const data = await api('/api/test/bandwidth', 'POST', {});
+        out.textContent = data.result.ok
+          ? `带宽: ${data.result.mbps} Mbps (${data.result.bytes} bytes / ${data.result.elapsedSec.toFixed(1)}s)`
+          : `测速失败: ${data.result.error}`;
+        await loadState();
+      } catch (err) {
+        showError('带宽测试失败', err);
+      }
     };
 
     document.getElementById('clearDecisionsBtn').onclick = async () => {
-      await api('/api/decisions/clear', 'POST', {});
-      await loadState();
+      try {
+        await api('/api/decisions/clear', 'POST', {});
+        await loadState();
+      } catch (err) {
+        showError('清空日志失败', err);
+      }
     };
 
     document.getElementById('savePortBtn').onclick = async () => {
-      const port = Number(document.getElementById('listenPortInput').value);
-      const data = await api('/api/settings', 'POST', { listenPort: port });
-      renderState(data.state);
-      document.getElementById('testResult').textContent = `端口已更新：127.0.0.1:${data.state.inboundPort}`;
+      try {
+        const port = Number(document.getElementById('listenPortInput').value);
+        const data = await api('/api/settings', 'POST', { listenPort: port });
+        renderState(data.state);
+        document.getElementById('testResult').textContent = `端口已更新：127.0.0.1:${data.state.inboundPort}`;
+      } catch (err) {
+        showError('保存端口失败', err);
+      }
     };
 
     document.getElementById('fillGoogleRulesBtn').onclick = () => {
@@ -357,29 +397,41 @@
     };
 
     document.getElementById('saveRulesBtn').onclick = async () => {
-      const lines = document.getElementById('extraRulesInput').value
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const data = await api('/api/settings', 'POST', { extraRules: lines });
-      renderState(data.state);
-      document.getElementById('testResult').textContent = `已保存 ${lines.length} 条自定义规则`;
+      try {
+        const lines = document.getElementById('extraRulesInput').value
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const data = await api('/api/settings', 'POST', { extraRules: lines });
+        renderState(data.state);
+        document.getElementById('testResult').textContent = `已保存 ${lines.length} 条自定义规则`;
+      } catch (err) {
+        showError('保存规则失败', err);
+      }
     };
 
     document.getElementById('copyLaunchBtn').onclick = async () => {
-      const cmd = document.getElementById('launchCmdInput').value;
-      await navigator.clipboard.writeText(cmd);
-      document.getElementById('testResult').textContent = '已复制 PowerShell 启动命令';
+      try {
+        const cmd = document.getElementById('launchCmdInput').value;
+        await navigator.clipboard.writeText(cmd);
+        document.getElementById('testResult').textContent = '已复制 PowerShell 启动命令';
+      } catch (err) {
+        showError('复制失败', err);
+      }
     };
 
     document.getElementById('shutdownBtn').onclick = async () => {
       if (!confirm('确认退出后台代理与面板服务？退出后可通过桌面快捷方式重新拉起。')) return;
-      await api('/api/shutdown', 'POST', {});
-      document.getElementById('toggleBtn').textContent = '服务已退出';
-      document.getElementById('toggleBtn').disabled = true;
-      document.getElementById('shutdownBtn').disabled = true;
-      document.getElementById('inboundInfo').textContent = '服务已停止';
-      document.getElementById('testResult').textContent = '后台服务已退出，可关闭本页面。';
+      try {
+        await api('/api/shutdown', 'POST', {});
+        document.getElementById('toggleBtn').textContent = '服务已退出';
+        document.getElementById('toggleBtn').disabled = true;
+        document.getElementById('shutdownBtn').disabled = true;
+        document.getElementById('inboundInfo').textContent = '服务已停止';
+        document.getElementById('testResult').textContent = '后台服务已退出，可关闭本页面。';
+      } catch (err) {
+        showError('退出服务失败', err);
+      }
     };
 
     let pollTimer = null;

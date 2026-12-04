@@ -51,3 +51,23 @@ test('parseSubscription parses Base64 URI list', () => {
   assert.equal(res.proxies[1].name, 'NodeB');
   assert.equal(res.proxies[1].type, 'trojan');
 });
+
+test('parseSubscription parses Base64-encoded Clash YAML and ss:// with @ in password', () => {
+  const yaml = `
+proxies:
+  - { name: "B64-YAML", type: http, server: 127.0.0.1, port: 8080 }
+rules:
+  - DOMAIN,example.com,DIRECT
+`;
+  const b64Yaml = Buffer.from(yaml, 'utf8').toString('base64');
+  const resYaml = parseSubscription(b64Yaml);
+  assert.equal(resYaml.proxies.length, 1);
+  assert.equal(resYaml.proxies[0].name, 'B64-YAML');
+  assert.equal(resYaml.rules.length, 1);
+
+  const ssRes = parseSubscription('ss://aes-256-gcm:p@ssword@1.2.3.4:8388#AtPass');
+  assert.equal(ssRes.proxies.length, 1);
+  assert.equal(ssRes.proxies[0].password, 'p@ssword');
+  assert.equal(ssRes.proxies[0].server, '1.2.3.4');
+  assert.equal(ssRes.proxies[0].port, 8388);
+});

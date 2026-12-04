@@ -300,8 +300,14 @@ export class PanelServer {
           return;
         }
 
-        const url = new URL(req.url || '/', `http://${req.headers.host}`);
-        const pathname = url.pathname;
+        let pathname;
+        try {
+          const url = new URL(req.url || '/', `http://${req.headers.host}`);
+          pathname = url.pathname;
+        } catch {
+          this._sendJson(res, 400, { ok: false, error: 'invalid request url' });
+          return;
+        }
 
         try {
           if (pathname.startsWith('/api/')) {

@@ -24,6 +24,7 @@ export class ProxyCore {
     this.nodeStats = new Map(); // nodeName -> { latencyMs, bandwidthMbps, testedAt, error }
     this.inboundServer = null;
     this.inboundPort = 0;
+    this.runtimeMeta = {};
 
     this._reloadSubscriptionFromDisk();
   }
@@ -267,12 +268,15 @@ export class ProxyCore {
   }
 
   _writeRuntimeFile(extra = {}) {
+    if (extra && Object.keys(extra).length > 0) {
+      this.runtimeMeta = { ...this.runtimeMeta, ...extra };
+    }
     try {
       const runtimePath = path.join(this.store.dataDir, 'runtime.json');
       atomicWriteFile(
         runtimePath,
         JSON.stringify(
-          { inboundPort: this.inboundPort, pid: process.pid, ...extra, updatedAt: new Date().toISOString() },
+          { ...this.runtimeMeta, inboundPort: this.inboundPort, pid: process.pid, updatedAt: new Date().toISOString() },
           null,
           2
         ) + '\n'
@@ -323,16 +327,30 @@ export class ProxyCore {
         const lastColon = target.lastIndexOf(':');
         const host = (lastColon !== -1 ? target.slice(0, lastColon) : target).replace(/^\[|\]$/g, '');
         const port = lastColon !== -1 ? Number(target.slice(lastColon + 1)) : 443;
+        if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
+          if (!clientSocket.destroyed && !clientSocket.writableEnded) {
+            clientSocket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+          }
+          return;
+        }
         try {
           const { socket: upstream } = await this.openTunnel(host, port, 'http-connect');
+          if (clientSocket.destroyed) {
+            upstream.destroy();
+            return;
+          }
           upstream.on('error', () => clientSocket.destroy());
+          upstream.on('close', () => clientSocket.destroy());
           clientSocket.on('error', () => upstream.destroy());
+          clientSocket.on('close', () => upstream.destroy());
           clientSocket.write(`${version || 'HTTP/1.1'} 200 Connection Established\r\n\r\n`);
           if (rest.length > 0) upstream.write(rest);
           clientSocket.pipe(upstream);
           upstream.pipe(clientSocket);
         } catch (err) {
-          clientSocket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n' + err.message);
+          if (!clientSocket.destroyed && !clientSocket.writableEnded) {
+            clientSocket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n' + err.message);
+          }
         }
         return;
       }
@@ -342,12 +360,16 @@ export class ProxyCore {
       try {
         parsedUrl = new URL(target);
       } catch {
-        clientSocket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+        if (!clientSocket.destroyed && !clientSocket.writableEnded) {
+          clientSocket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+        }
         return;
       }
 
       if (parsedUrl.protocol === 'https:') {
-        clientSocket.end('HTTP/1.1 501 Not Implemented\r\n\r\nUse CONNECT for HTTPS\r\n');
+        if (!clientSocket.destroyed && !clientSocket.writableEnded) {
+          clientSocket.end('HTTP/1.1 501 Not Implemented\r\n\r\nUse CONNECT for HTTPS\r\n');
+        }
         return;
       }
 
@@ -357,19 +379,33 @@ export class ProxyCore {
 
       try {
         const { socket: upstream } = await this.openTunnel(host, port, 'http-forward');
+        if (clientSocket.destroyed) {
+          upstream.destroy();
+          return;
+        }
         upstream.on('error', () => clientSocket.destroy());
+        upstream.on('close', () => clientSocket.destroy());
         clientSocket.on('error', () => upstream.destroy());
+        clientSocket.on('close', () => upstream.destroy());
 
         const filteredHeaders = lines
           .slice(1)
-          .filter((l) => !/^proxy-connection:/i.test(l) && !/^proxy-authorization:/i.test(l));
+          .filter(
+            (l) =>
+              !/^proxy-connection:/i.test(l) &&
+              !/^proxy-authorization:/i.test(l) &&
+              !/^connection:/i.test(l)
+          );
+        filteredHeaders.push('Connection: close');
         const rebuilt = `${method} ${pathAndQuery} ${version || 'HTTP/1.1'}\r\n${filteredHeaders.join('\r\n')}\r\n\r\n`;
         upstream.write(rebuilt);
         if (rest.length > 0) upstream.write(rest);
         clientSocket.pipe(upstream);
         upstream.pipe(clientSocket);
       } catch (err) {
-        clientSocket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n' + err.message);
+        if (!clientSocket.destroyed && !clientSocket.writableEnded) {
+          clientSocket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n' + err.message);
+        }
       }
     };
 
@@ -445,10 +481,20 @@ export class ProxyCore {
       }
       const portBuf = await ensureBytes(2);
       const targetPort = portBuf.readUInt16BE(0);
+      if (!targetHost || targetPort < 1 || targetPort > 65535) {
+        clientSocket.end(Buffer.from([0x05, 0x01, 0x00, 0x01, 0, 0, 0, 0, 0, 0]));
+        return;
+      }
 
       const { socket: upstream } = await this.openTunnel(targetHost, targetPort, 'socks5');
+      if (clientSocket.destroyed) {
+        upstream.destroy();
+        return;
+      }
       upstream.on('error', () => clientSocket.destroy());
+      upstream.on('close', () => clientSocket.destroy());
       clientSocket.on('error', () => upstream.destroy());
+      clientSocket.on('close', () => upstream.destroy());
 
       clientSocket.write(Buffer.from([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]));
       if (buf.length > 0) upstream.write(buf);
@@ -472,7 +518,7 @@ export class ProxyCore {
     const method = (options.method || 'GET').toUpperCase();
     const headers = { ...(options.headers || {}) };
     if (!headers['User-Agent'] && !headers['user-agent']) {
-      headers['User-Agent'] = 'gemini-clash-proxy/0.1.0';
+      headers['User-Agent'] = 'gemini-clash-proxy/1.0.0';
     }
     headers['Connection'] = 'close';
 
@@ -571,21 +617,36 @@ export class ProxyCore {
     };
   }
 
+  async _wrapTls(rawSock, servername, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const t = tls.connect({ socket: rawSock, servername });
+      const timer = setTimeout(() => {
+        t.destroy();
+        rawSock.destroy();
+        reject(new Error(`TLS handshake timeout (${timeoutMs}ms)`));
+      }, timeoutMs);
+      t.once('secureConnect', () => {
+        clearTimeout(timer);
+        resolve(t);
+      });
+      t.once('error', (err) => {
+        clearTimeout(timer);
+        rawSock.destroy();
+        reject(err);
+      });
+    });
+  }
+
   async testNodeLatency(node, testUrl) {
     const targetUrl = testUrl || this.store.panel.latencyTestUrl || 'http://cp.cloudflare.com/generate_204';
     const u = new URL(targetUrl);
     const port = Number(u.port || (u.protocol === 'https:' ? 443 : 80));
     const timeoutMs = this.store.panel.latencyTimeoutMs || 5000;
     const start = Date.now();
+    let sock = null;
     try {
       const rawSock = await connectUpstream(node, u.hostname, port, timeoutMs);
-      const sock =
-        u.protocol === 'https:'
-          ? await new Promise((resolve, reject) => {
-              const t = tls.connect({ socket: rawSock, servername: u.hostname }, () => resolve(t));
-              t.once('error', reject);
-            })
-          : rawSock;
+      sock = u.protocol === 'https:' ? await this._wrapTls(rawSock, u.hostname, timeoutMs) : rawSock;
 
       await new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
@@ -599,6 +660,7 @@ export class ProxyCore {
         });
         sock.once('error', (err) => {
           clearTimeout(timer);
+          sock.destroy();
           reject(err);
         });
         sock.write(`GET ${u.pathname + u.search} HTTP/1.1\r\nHost: ${u.host}\r\nConnection: close\r\n\r\n`);
@@ -609,6 +671,7 @@ export class ProxyCore {
       this.nodeStats.set(node.name, { ...prev, latencyMs, error: null, testedAt: new Date().toISOString() });
       return { name: node.name, ok: true, latencyMs };
     } catch (err) {
+      sock?.destroy();
       const prev = this.nodeStats.get(node.name) || {};
       this.nodeStats.set(node.name, { ...prev, latencyMs: null, error: err.message, testedAt: new Date().toISOString() });
       return { name: node.name, ok: false, error: err.message };
@@ -651,17 +714,13 @@ export class ProxyCore {
     const timeoutMs = this.store.panel.bandwidthTimeoutMs || 8000;
 
     for (const targetUrl of urls) {
+      let sock = null;
       try {
         const u = new URL(targetUrl);
         const isHttps = u.protocol === 'https:';
         const port = Number(u.port || (isHttps ? 443 : 80));
         const rawSock = await connectUpstream(node, u.hostname, port, 8000);
-        const sock = isHttps
-          ? await new Promise((resolve, reject) => {
-              const t = tls.connect({ socket: rawSock, servername: u.hostname }, () => resolve(t));
-              t.once('error', reject);
-            })
-          : rawSock;
+        sock = isHttps ? await this._wrapTls(rawSock, u.hostname, 8000) : rawSock;
 
         const start = Date.now();
         let bytes = 0;
@@ -675,10 +734,12 @@ export class ProxyCore {
           });
           sock.once('end', () => {
             clearTimeout(timer);
+            sock.destroy();
             resolve();
           });
           sock.once('error', () => {
             clearTimeout(timer);
+            sock.destroy();
             resolve();
           });
           sock.write(`GET ${u.pathname + u.search} HTTP/1.1\r\nHost: ${u.host}\r\nConnection: close\r\n\r\n`);
@@ -692,6 +753,7 @@ export class ProxyCore {
           return { name: node.name, ok: true, bytes, elapsedSec, mbps, url: targetUrl };
         }
       } catch {
+        sock?.destroy();
         // try next URL
       }
     }

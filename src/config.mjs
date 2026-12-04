@@ -31,7 +31,6 @@ export const DEFAULT_PANEL = {
     'https://proof.ovh.net/files/10Mb.dat',
   ],
   bandwidthTimeoutMs: 8000,
-  autoUpdateHours: 6,
 };
 
 export const DEFAULT_STATE = {

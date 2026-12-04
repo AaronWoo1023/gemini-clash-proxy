@@ -12,7 +12,7 @@ const VALID_TYPES = new Set([
   'MATCH',
 ]);
 
-// Built-in private & common CN IPv4/IPv6 ranges (compact snapshot)
+// Built-in private & reserved IPv4/IPv6 ranges (loopback, RFC1918, link-local, CGNAT, ULA)
 const BUILTIN_DIRECT_CIDRS = [
   '127.0.0.0/8',
   '10.0.0.0/8',

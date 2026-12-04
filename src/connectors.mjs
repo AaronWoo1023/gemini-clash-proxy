@@ -9,18 +9,23 @@ function encodeSocksAddress(host, port) {
   if (family === 4) {
     addrBuf = Buffer.concat([Buffer.from([0x01]), Buffer.from(host.split('.').map(Number))]);
   } else if (family === 6) {
-    // Expand IPv6 to 16 bytes
-    const parts = host.split(':');
-    const emptyIdx = parts.indexOf('');
-    let full = [];
-    if (emptyIdx !== -1) {
-      const before = parts.slice(0, emptyIdx).filter(Boolean);
-      const after = parts.slice(emptyIdx + 1).filter(Boolean);
-      const zeros = Array(8 - before.length - after.length).fill('0');
-      full = [...before, ...zeros, ...after];
-    } else {
-      full = parts;
-    }
+    // Expand IPv6 (including IPv4-mapped tail & optional zone id) to 16 bytes
+    const addrOnly = host.split('%')[0];
+    const halves = addrOnly.split('::');
+    const left = halves[0] ? halves[0].split(':') : [];
+    const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+    const expandTailV4 = (arr) => {
+      if (arr.length > 0 && arr[arr.length - 1].includes('.')) {
+        const octets = arr.pop().split('.').map(Number);
+        arr.push(((octets[0] << 8) | octets[1]).toString(16));
+        arr.push(((octets[2] << 8) | octets[3]).toString(16));
+      }
+    };
+    if (right.length > 0) expandTailV4(right);
+    else if (halves.length === 1) expandTailV4(left);
+
+    const missing = Math.max(0, 8 - (left.length + right.length));
+    const full = [...left, ...Array(missing).fill('0'), ...right];
     const bytes = Buffer.alloc(16);
     for (let i = 0; i < 8; i++) {
       bytes.writeUInt16BE(parseInt(full[i] || '0', 16), i * 2);
@@ -310,7 +315,9 @@ class ShadowsocksAeadStream extends Duplex {
     socket.on('data', (chunk) => this._onSocketData(chunk));
     socket.on('error', (err) => this.destroy(err));
     socket.on('end', () => this.push(null));
-    socket.on('close', () => this.destroy());
+    socket.on('close', () => {
+      if (!this.destroyed) this.destroy();
+    });
 
     // Send salt + initial target address
     this.write(initialTargetBuf);
@@ -344,7 +351,12 @@ class ShadowsocksAeadStream extends Duplex {
 
   _write(chunk, _encoding, callback) {
     try {
-      const sealed = this._sealChunk(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      if (buf.length === 0) {
+        callback();
+        return;
+      }
+      const sealed = this._sealChunk(buf);
       this.socket.write(sealed, callback);
     } catch (err) {
       callback(err);

@@ -228,7 +228,9 @@ function parseUriLine(line) {
       const body = (hashIdx !== -1 ? trimmed.slice(5, hashIdx) : trimmed.slice(5)).split('?')[0];
       let method, password, server, port;
       if (body.includes('@')) {
-        const [userInfo, hostPort] = body.split('@');
+        const atIdx = body.lastIndexOf('@');
+        const userInfo = body.slice(0, atIdx);
+        const hostPort = body.slice(atIdx + 1);
         const decoded = userInfo.includes(':') ? userInfo : decodeBase64Safe(userInfo);
         const colon = decoded.indexOf(':');
         method = decoded.slice(0, colon);
@@ -329,21 +331,29 @@ export function parseSubscription(rawText) {
   const text = String(rawText || '').trim();
   if (!text) return { proxies: [], rules: [] };
 
-  // Try Clash YAML first if it looks like YAML with proxies/rules
-  if (/^(proxies|proxy-groups|rules|port|mixed-port):/m.test(text)) {
-    const doc = parseYaml(text);
+  const isYamlText = (s) => /^(proxies|proxy-groups|rules|port|mixed-port):/m.test(s);
+  const extractYaml = (s) => {
+    const doc = parseYaml(s);
     const proxies = Array.isArray(doc?.proxies)
       ? doc.proxies.filter((p) => p && typeof p === 'object' && p.server && p.port)
       : [];
     const rules = Array.isArray(doc?.rules) ? doc.rules.map(String) : [];
     return { proxies, rules };
+  };
+
+  // Try Clash YAML first if it looks like YAML with proxies/rules
+  if (isYamlText(text)) {
+    return extractYaml(text);
   }
 
-  // Try URI list or Base64-encoded URI list
+  // Try URI list or Base64-encoded YAML / URI list
   let uriText = text;
   if (!/^(ss|vmess|vless|trojan|http|https|socks5):\/\//m.test(uriText)) {
     try {
       const decoded = decodeBase64Safe(text);
+      if (isYamlText(decoded)) {
+        return extractYaml(decoded);
+      }
       if (/^(ss|vmess|vless|trojan|http|https|socks5):\/\//m.test(decoded)) {
         uriText = decoded;
       }
