@@ -467,7 +467,7 @@ export class ProxyCore {
     const u = new URL(urlStr);
     const isHttps = u.protocol === 'https:';
     const port = Number(u.port || (isHttps ? 443 : 80));
-    const { socket, decision, node } = await this.openTunnel(u.hostname, port, options.channel || 'proxy_fetch');
+    const { socket, decision, node } = await this.openTunnel(u.hostname, port, options.channel || 'fetch');
 
     const method = (options.method || 'GET').toUpperCase();
     const headers = { ...(options.headers || {}) };

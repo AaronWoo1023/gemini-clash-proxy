@@ -1,15 +1,16 @@
 {
   "name": "gemini-clash-proxy",
   "version": "1.0.0",
-  "description": "On-demand proxy plugin for Antigravity (rule engine, local HTTP/SOCKS5 proxy, Web panel, and MCP server). Software only; provides no nodes or subscriptions.",
+  "description": "Standalone local on-demand proxy tool (rule engine, HTTP/SOCKS5 mixed inbound, Web panel, and launcher shortcuts). Software only; provides no nodes or subscriptions.",
   "type": "module",
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
-    "start": "node src/mcp-server.mjs",
+    "start": "node src/panel-cli.mjs",
     "panel": "node src/panel-cli.mjs",
+    "setup": "powershell -ExecutionPolicy Bypass -File scripts/setup-shortcuts.ps1",
     "test": "node --test tests/*.test.mjs"
   }
 }

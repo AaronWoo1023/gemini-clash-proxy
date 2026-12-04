@@ -1,7 +1,0 @@
-{
-  "name": "gemini-clash-proxy",
-  "description": "On-demand proxy plugin for Antigravity with rule engine, local Clash/Mihomo-compatible connectors, Web control panel, and MCP tools.",
-  "author": {
-    "name": "gemini-clash-proxy"
-  }
-}

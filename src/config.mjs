@@ -6,7 +6,6 @@ import crypto from 'node:crypto';
 export function getDataDir(overrideDir) {
   if (overrideDir) return overrideDir;
   if (process.env.CLASH_PROXY_DATA_DIR) return process.env.CLASH_PROXY_DATA_DIR;
-  if (process.env.PLUGIN_DATA) return process.env.PLUGIN_DATA;
   return path.join(os.homedir(), '.clash-proxy');
 }
 
