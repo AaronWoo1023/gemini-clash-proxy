@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="clash-proxy-token" content="__CLASH_PROXY_TOKEN__" />
+  <title>gemini-clash-proxy 控制面板</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #171a23;
+      --border: #262b38;
+      --text: #e6e8ef;
+      --muted: #8b93a7;
+      --accent: #4f8cff;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 16px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    }
+    h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    .sub { color: var(--muted); font-size: 12px; }
+    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    button, select, input, textarea {
+      background: #10131a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 12px; font-size: 13px;
+    }
+    button { cursor: pointer; transition: border-color .15s, background .15s; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+    button.active { border-color: var(--ok); color: var(--ok); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row input[type="text"], .row input[type="url"] { flex: 1; min-width: 200px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; }
+    tr.selected { background: rgba(79, 140, 255, 0.12); }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 500;
+      border: 1px solid var(--border);
+    }
+    .badge.ok { color: var(--ok); border-color: rgba(52, 211, 153, .4); }
+    .badge.warn { color: var(--warn); border-color: rgba(251, 191, 36, .4); }
+    .badge.bad { color: var(--bad); border-color: rgba(248, 113, 113, .4); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .notice { font-size: 12px; color: var(--muted); }
+    .scroll { max-height: 300px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>gemini-clash-proxy</h1>
+        <div class="sub">按需本地代理面板 · 不修改系统代理 / WinHTTP · <span id="inboundInfo" class="mono"></span></div>
+      </div>
+      <div class="controls">
+        <button id="toggleBtn" class="primary">加载中...</button>
+        <select id="modeSelect">
+          <option value="auto">Auto（规则 + RTT 探活）</option>
+          <option value="on">On（规则外全代理）</option>
+          <option value="off">Off（全直连）</option>
+        </select>
+        <button id="refreshStateBtn">刷新状态</button>
+        <button id="shutdownBtn" style="border-color: rgba(248,113,113,.4); color: var(--bad);">退出服务</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>订阅管理 <span id="subMeta" class="sub"></span></h2>
+        <div class="row">
+          <input id="subUrlInput" type="url" placeholder="输入 Clash YAML 或节点订阅链接（不回显已保存 URL）" />
+          <button id="refreshSubBtn">拉取订阅</button>
+        </div>
+        <div id="diagNotice" class="notice" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>连通性与测速</h2>
+        <div class="row">
+          <button id="testConnBtn">直连 vs 代理对比</button>
+          <button id="testLatencyBtn">全节点延迟</button>
+          <button id="testBwBtn">当前节点带宽</button>
+        </div>
+        <div id="testResult" class="mono" style="margin-top:10px; color: var(--muted);"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Antigravity 接入与自定义规则</h2>
+      <div class="row" style="margin-bottom:10px;">
+        <label class="sub" for="listenPortInput">固定监听端口（0 为随机）：</label>
+        <input id="listenPortInput" type="number" min="0" max="65535" style="width:110px;" />
+        <button id="savePortBtn">保存端口</button>
+        <button id="fillGoogleRulesBtn">填入 Google API 规则</button>
+        <button id="saveRulesBtn">保存规则</button>
+      </div>
+      <textarea id="extraRulesInput" rows="4" class="mono" style="width:100%; resize:vertical;" placeholder="每行一条规则，例如：DOMAIN-SUFFIX,googleapis.com,PROXY"></textarea>
+      <div class="row" style="margin-top:10px;">
+        <span class="sub">PowerShell 启动命令：</span>
+        <input id="launchCmdInput" type="text" readonly class="mono" />
+        <button id="copyLaunchBtn">复制命令</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>节点列表 <span id="nodeCount" class="sub"></span></h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>名称</th>
+              <th>类型</th>
+              <th>服务器</th>
+              <th>延迟</th>
+              <th>带宽</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="nodesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        决策日志
+        <button id="clearDecisionsBtn">清空</button>
+      </h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>通道</th>
+              <th>目标</th>
+              <th>决策</th>
+              <th>原因</th>
+            </tr>
+          </thead>
+          <tbody id="decisionsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="notice">
+      免责声明：本软件仅提供本地请求转发、规则分流与管理界面，不提供任何节点、订阅、账号或服务器。使用者须自行确保用途符合所在地法律法规。
+    </div>
+  </div>
+
+  <script>
+    const TOKEN = document.querySelector('meta[name="clash-proxy-token"]')?.content || '';
+
+    async function api(path, method = 'GET', body = null) {
+      const opts = {
+        method,
+        headers: {
+          'x-clash-proxy-token': TOKEN,
+        },
+      };
+      if (body !== null) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(path, opts);
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function renderState(s) {
+      const toggleBtn = document.getElementById('toggleBtn');
+      toggleBtn.textContent = s.enabled ? '代理：已开启' : '代理：已关闭';
+      toggleBtn.className = s.enabled ? 'active' : 'primary';
+
+      document.getElementById('modeSelect').value = s.mode;
+      document.getElementById('inboundInfo').textContent = s.inboundPort
+        ? `本地混合端口 127.0.0.1:${s.inboundPort}`
+        : '入站未启动';
+
+      const portInput = document.getElementById('listenPortInput');
+      if (document.activeElement !== portInput) {
+        portInput.value = s.listenPort ?? 7897;
+      }
+      const rulesInput = document.getElementById('extraRulesInput');
+      if (document.activeElement !== rulesInput) {
+        rulesInput.value = (s.extraRules || []).join('\n');
+      }
+      const activePort = s.inboundPort || s.listenPort || 7897;
+      document.getElementById('launchCmdInput').value =
+        `$env:HTTP_PROXY="http://127.0.0.1:${activePort}"; $env:HTTPS_PROXY="http://127.0.0.1:${activePort}"; agy`;
+
+      document.getElementById('subMeta').textContent = s.subscriptionMeta?.updatedAt
+        ? `更新于 ${new Date(s.subscriptionMeta.updatedAt).toLocaleString()}`
+        : (s.hasSubscriptionUrl ? '已配置订阅链接' : '未配置订阅');
+
+      const diags = s.ruleDiagnostics || [];
+      document.getElementById('diagNotice').textContent = diags.length
+        ? `⚠ ${diags.length} 条规则无法解析：${diags.map(d => d.line + ' (' + d.reason + ')').slice(0, 3).join('; ')}`
+        : '';
+
+      document.getElementById('nodeCount').textContent = `${s.nodes.length} 个节点`;
+      const nodesBody = document.getElementById('nodesBody');
+      nodesBody.innerHTML = s.nodes.map((n) => {
+        const isSel = n.name === s.selectedNode;
+        const lat = n.stats?.latencyMs != null ? `${n.stats.latencyMs} ms` : (n.stats?.error ? '失败' : '-');
+        const bw = n.stats?.bandwidthMbps != null ? `${n.stats.bandwidthMbps} Mbps` : '-';
+        return `<tr class="${isSel ? 'selected' : ''}">
+          <td>${esc(n.name)}</td>
+          <td><span class="badge">${esc(n.type)}</span></td>
+          <td class="mono">${esc(n.server)}:${esc(n.port)}</td>
+          <td class="mono">${esc(lat)}</td>
+          <td class="mono">${esc(bw)}</td>
+          <td><button type="button" data-select-node="${esc(n.name)}">${isSel ? '当前' : '选用'}</button></td>
+        </tr>`;
+      }).join('');
+
+      const decBody = document.getElementById('decisionsBody');
+      renderDecisions(s.decisions || []);
+    }
+
+    function renderDecisions(decisions) {
+      const decBody = document.getElementById('decisionsBody');
+      decBody.innerHTML = (decisions || []).slice(0, 80).map((d) => {
+        const cls = d.action === 'PROXY' ? 'warn' : d.action === 'REJECT' ? 'bad' : 'ok';
+        return `<tr>
+          <td class="mono">${esc(d.ts.slice(11, 19))}</td>
+          <td>${esc(d.channel)}</td>
+          <td class="mono">${esc(d.host)}:${esc(d.port)}</td>
+          <td><span class="badge ${cls}">${esc(d.action)}</span></td>
+          <td class="mono">${esc(d.reason)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function loadState() {
+      const data = await api('/api/state');
+      renderState(data.state);
+    }
+
+    document.getElementById('nodesBody').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-select-node]');
+      if (!btn) return;
+      const name = btn.getAttribute('data-select-node');
+      if (!name) return;
+      const out = document.getElementById('testResult');
+      try {
+        await api('/api/node', 'POST', { name });
+        await loadState();
+      } catch (err) {
+        out.textContent = '选用节点失败: ' + err.message;
+      }
+    });
+
+    document.getElementById('toggleBtn').onclick = async () => {
+      await api('/api/toggle', 'POST', {});
+      await loadState();
+    };
+
+    document.getElementById('modeSelect').onchange = async (e) => {
+      await api('/api/mode', 'POST', { mode: e.target.value });
+      await loadState();
+    };
+
+    document.getElementById('refreshStateBtn').onclick = () => loadState();
+
+    document.getElementById('refreshSubBtn').onclick = async () => {
+      const url = document.getElementById('subUrlInput').value.trim();
+      const out = document.getElementById('testResult');
+      out.textContent = '正在拉取订阅...';
+      try {
+        const data = await api('/api/subscription/refresh', 'POST', { url });
+        out.textContent = `订阅更新成功：${data.result.nodeCount} 个节点，${data.result.ruleCount} 条规则`;
+        renderState(data.state);
+      } catch (e) {
+        out.textContent = `订阅失败：${e.message}`;
+      }
+    };
+
+    document.getElementById('testConnBtn').onclick = async () => {
+      const out = document.getElementById('testResult');
+      out.textContent = '正在测试连通性...';
+      const data = await api('/api/test/connectivity', 'POST', {});
+      const r = data.result;
+      out.textContent = `直连: ${r.direct.ok ? r.direct.rttMs + 'ms' : r.direct.error} | 代理: ${r.proxy.ok ? r.proxy.latencyMs + 'ms' : r.proxy.error}`;
+    };
+
+    document.getElementById('testLatencyBtn').onclick = async () => {
+      const out = document.getElementById('testResult');
+      out.textContent = '正在测试全部节点延迟...';
+      await api('/api/test/latency', 'POST', {});
+      out.textContent = '节点延迟测试完成';
+      await loadState();
+    };
+
+    document.getElementById('testBwBtn').onclick = async () => {
+      const out = document.getElementById('testResult');
+      out.textContent = '正在采样带宽（最多 8 秒）...';
+      const data = await api('/api/test/bandwidth', 'POST', {});
+      out.textContent = data.result.ok
+        ? `带宽: ${data.result.mbps} Mbps (${data.result.bytes} bytes / ${data.result.elapsedSec.toFixed(1)}s)`
+        : `测速失败: ${data.result.error}`;
+      await loadState();
+    };
+
+    document.getElementById('clearDecisionsBtn').onclick = async () => {
+      await api('/api/decisions/clear', 'POST', {});
+      await loadState();
+    };
+
+    document.getElementById('savePortBtn').onclick = async () => {
+      const port = Number(document.getElementById('listenPortInput').value);
+      const data = await api('/api/settings', 'POST', { listenPort: port });
+      renderState(data.state);
+      document.getElementById('testResult').textContent = `端口已更新：127.0.0.1:${data.state.inboundPort}`;
+    };
+
+    document.getElementById('fillGoogleRulesBtn').onclick = () => {
+      const el = document.getElementById('extraRulesInput');
+      const existing = el.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      const needed = [
+        'DOMAIN-SUFFIX,googleapis.com,PROXY',
+        'DOMAIN-SUFFIX,google.com,PROXY',
+        'DOMAIN-SUFFIX,gstatic.com,PROXY',
+      ];
+      for (const r of needed) {
+        if (!existing.includes(r)) existing.push(r);
+      }
+      el.value = existing.join('\n');
+    };
+
+    document.getElementById('saveRulesBtn').onclick = async () => {
+      const lines = document.getElementById('extraRulesInput').value
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const data = await api('/api/settings', 'POST', { extraRules: lines });
+      renderState(data.state);
+      document.getElementById('testResult').textContent = `已保存 ${lines.length} 条自定义规则`;
+    };
+
+    document.getElementById('copyLaunchBtn').onclick = async () => {
+      const cmd = document.getElementById('launchCmdInput').value;
+      await navigator.clipboard.writeText(cmd);
+      document.getElementById('testResult').textContent = '已复制 PowerShell 启动命令';
+    };
+
+    document.getElementById('shutdownBtn').onclick = async () => {
+      if (!confirm('确认退出后台代理与面板服务？退出后可通过桌面快捷方式重新拉起。')) return;
+      await api('/api/shutdown', 'POST', {});
+      document.getElementById('toggleBtn').textContent = '服务已退出';
+      document.getElementById('toggleBtn').disabled = true;
+      document.getElementById('shutdownBtn').disabled = true;
+      document.getElementById('inboundInfo').textContent = '服务已停止';
+      document.getElementById('testResult').textContent = '后台服务已退出，可关闭本页面。';
+    };
+
+    let pollTimer = null;
+    loadState().then(() => {
+      pollTimer = setInterval(async () => {
+        if (document.hidden) return;
+        try {
+          const data = await api('/api/traffic');
+          renderDecisions(data.decisions || []);
+        } catch {
+          clearInterval(pollTimer);
+        }
+      }, 2000);
+    }).catch((e) => {
+      document.getElementById('testResult').textContent = '初始化失败: ' + e.message;
+    });
+  </script>
+</body>
+</html>
