@@ -7,15 +7,16 @@
   <title>gemini-clash-proxy 控制面板</title>
   <style>
     :root {
-      --bg: #0f1117;
-      --card: #171a23;
-      --border: #262b38;
-      --text: #e6e8ef;
-      --muted: #8b93a7;
-      --accent: #4f8cff;
-      --ok: #34d399;
-      --warn: #fbbf24;
-      --bad: #f87171;
+      --bg: #ffffff;
+      --card: #ffffff;
+      --input-bg: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --ok: #059669;
+      --warn: #d97706;
+      --bad: #dc2626;
     }
     * { box-sizing: border-box; }
     body {
@@ -35,16 +36,19 @@
     .sub { color: var(--muted); font-size: 12px; }
     .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     button, select, input, textarea {
-      background: #10131a; color: var(--text); border: 1px solid var(--border);
+      background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
       border-radius: 8px; padding: 7px 12px; font-size: 13px;
     }
-    button { cursor: pointer; transition: border-color .15s, background .15s; }
-    button:hover { border-color: var(--accent); }
+    button { cursor: pointer; background: #ffffff; transition: border-color .15s, background .15s; }
+    button:hover { border-color: var(--accent); background: #f8fafc; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
-    button.active { border-color: var(--ok); color: var(--ok); }
+    button.primary:hover { background: #1d4ed8; }
+    button.active { border-color: var(--ok); color: var(--ok); background: rgba(5, 150, 105, 0.06); }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -52,14 +56,14 @@
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 500; }
-    tr.selected { background: rgba(79, 140, 255, 0.12); }
+    tr.selected { background: rgba(37, 99, 235, 0.07); }
     .badge {
       display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 500;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border); background: #f8fafc;
     }
-    .badge.ok { color: var(--ok); border-color: rgba(52, 211, 153, .4); }
-    .badge.warn { color: var(--warn); border-color: rgba(251, 191, 36, .4); }
-    .badge.bad { color: var(--bad); border-color: rgba(248, 113, 113, .4); }
+    .badge.ok { color: var(--ok); border-color: rgba(5, 150, 105, .35); background: rgba(5, 150, 105, .06); }
+    .badge.warn { color: var(--warn); border-color: rgba(217, 119, 6, .35); background: rgba(217, 119, 6, .06); }
+    .badge.bad { color: var(--bad); border-color: rgba(220, 38, 38, .35); background: rgba(220, 38, 38, .06); }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .notice { font-size: 12px; color: var(--muted); }
     .scroll { max-height: 300px; overflow-y: auto; }
