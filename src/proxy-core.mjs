@@ -13,9 +13,9 @@ import { connectTcp, connectUpstream } from './connectors.mjs';
 const APP_VERSION = (() => {
   try {
     const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-    return pkg.version || '1.0.0';
+    return pkg.version || '1.2.0';
   } catch {
-    return '1.0.0';
+    return '1.2.0';
   }
 })();
 

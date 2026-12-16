@@ -1,6 +1,6 @@
 {
   "name": "gemini-clash-proxy",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Standalone local on-demand proxy tool (rule engine, HTTP/SOCKS5 mixed inbound, Web panel, and launcher shortcuts). Software only; provides no nodes or subscriptions.",
   "type": "module",
   "license": "MIT",
