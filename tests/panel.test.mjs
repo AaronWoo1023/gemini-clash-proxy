@@ -32,7 +32,7 @@ test('PanelServer security guards: token, Host, cross-site, OPTIONS, and path tr
     assert.equal(auth.status, 200);
     const json = await auth.json();
     assert.equal(json.ok, true);
-    assert.equal(json.state.version, '1.0.0');
+    assert.equal(json.state.version, '1.1.0');
     assert.equal(json.state.enabled, false);
 
     // 4. Cross-site Sec-Fetch-Site -> 403 even with valid token
