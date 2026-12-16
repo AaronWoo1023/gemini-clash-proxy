@@ -3,6 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import {
+  ShortcutValidationError,
+  createAppShortcut,
+  listAppShortcuts,
+  deleteAppShortcut,
+  pickExeFile,
+} from './shortcuts.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_WEB_DIR = path.resolve(__dirname, '..', 'web');
@@ -139,6 +146,16 @@ export class PanelServer {
       return;
     }
 
+    if (req.method === 'GET' && pathname === '/api/shortcuts') {
+      const shortcuts = await listAppShortcuts(this.core.store.dataDir);
+      this._sendJson(res, 200, {
+        ok: true,
+        shortcuts,
+        platform: process.platform,
+      });
+      return;
+    }
+
     if (req.method !== 'POST') {
       this._sendJson(res, 405, { ok: false, error: 'method not allowed' });
       return;
@@ -220,6 +237,48 @@ export class PanelServer {
       const nodeName = typeof body.node === 'string' ? body.node.trim() : undefined;
       const result = await this.core.testBandwidth(nodeName);
       this._sendJson(res, 200, { ok: true, result });
+      return;
+    }
+
+    if (pathname === '/api/shortcuts/pick') {
+      try {
+        const picked = await pickExeFile();
+        this._sendJson(res, 200, { ok: true, path: picked });
+      } catch (err) {
+        if (err instanceof ShortcutValidationError) throw new PanelInputError(err.message);
+        throw err;
+      }
+      return;
+    }
+
+    if (pathname === '/api/shortcuts/create') {
+      try {
+        const shortcut = await createAppShortcut({
+          dataDir: this.core.store.dataDir,
+          nodePath: process.execPath,
+          name: body.name,
+          exePath: body.exePath,
+          extraArgs: body.extraArgs || '',
+          passProxyFlag: body.passProxyFlag !== false,
+        });
+        const shortcuts = await listAppShortcuts(this.core.store.dataDir);
+        this._sendJson(res, 200, { ok: true, shortcut, shortcuts });
+      } catch (err) {
+        if (err instanceof ShortcutValidationError) throw new PanelInputError(err.message);
+        throw err;
+      }
+      return;
+    }
+
+    if (pathname === '/api/shortcuts/delete') {
+      try {
+        await deleteAppShortcut(this.core.store.dataDir, body.id);
+        const shortcuts = await listAppShortcuts(this.core.store.dataDir);
+        this._sendJson(res, 200, { ok: true, shortcuts });
+      } catch (err) {
+        if (err instanceof ShortcutValidationError) throw new PanelInputError(err.message);
+        throw err;
+      }
       return;
     }
 
