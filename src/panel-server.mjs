@@ -228,6 +228,16 @@ export class PanelServer {
     }
 
     if (pathname === '/api/test/latency') {
+      const nodeName = typeof body.node === 'string' ? body.node.trim() : '';
+      if (nodeName) {
+        const found = this.core.nodes.find((n) => n.name === nodeName);
+        if (!found) {
+          throw new PanelInputError(`Node not found: ${nodeName}`);
+        }
+        const result = await this.core.testNodeLatency(found);
+        this._sendJson(res, 200, { ok: true, result });
+        return;
+      }
       const results = await this.core.testAllNodes();
       this._sendJson(res, 200, { ok: true, results });
       return;

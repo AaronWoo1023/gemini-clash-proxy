@@ -52,6 +52,20 @@ test('PanelServer security guards: token, Host, cross-site, OPTIONS, and path tr
     const trav = await fetch(`${base}/../package.json`);
     assert.ok(trav.status === 403 || trav.status === 404);
 
+    // 6.5. Latency test API: empty body -> 200, missing node -> 400
+    const latAll = await fetch(`${base}/api/test/latency`, {
+      method: 'POST',
+      headers: { 'x-clash-proxy-token': panel.token, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(latAll.status, 200);
+    const latMissing = await fetch(`${base}/api/test/latency`, {
+      method: 'POST',
+      headers: { 'x-clash-proxy-token': panel.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ node: 'non-existent-node' }),
+    });
+    assert.equal(latMissing.status, 400);
+
     // 7. Shutdown endpoint requires token and invokes onShutdown
     let shutdownCalled = false;
     panel.onShutdown = () => { shutdownCalled = true; };

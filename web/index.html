@@ -816,6 +816,29 @@
       }
     }
 
+    /* Node List Actions & Test Status */
+    .node-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .node-test-status {
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .node-test-status:empty {
+      display: none;
+    }
+
     /* Tables */
     .table-wrap {
       max-height: 320px;
@@ -976,31 +999,16 @@
       </div>
     </header>
 
-    <div class="grid">
-      <div class="card">
-        <div class="card-header">
-          <h2><span class="dot"></span>订阅管理</h2>
-          <span id="subMeta" class="sub"></span>
-        </div>
-        <div class="row">
-          <input id="subUrlInput" type="url" placeholder="输入 Clash YAML 或节点订阅链接（不回显已保存 URL）" />
-          <button id="refreshSubBtn" class="primary">拉取订阅</button>
-        </div>
-        <div id="diagNotice" class="diag-notice"></div>
+    <div class="card">
+      <div class="card-header">
+        <h2><span class="dot"></span>订阅管理</h2>
+        <span id="subMeta" class="sub"></span>
       </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2><span class="dot"></span>连通性与测速</h2>
-          <span class="sub">测试当前节点可用性与速度</span>
-        </div>
-        <div class="row">
-          <button id="testConnBtn">直连 vs 代理对比</button>
-          <button id="testLatencyBtn">全节点延迟</button>
-          <button id="testBwBtn">当前节点带宽</button>
-        </div>
-        <div id="testResult" class="result-box"></div>
+      <div class="row">
+        <input id="subUrlInput" type="url" placeholder="输入 Clash YAML 或节点订阅链接（不回显已保存 URL）" />
+        <button id="refreshSubBtn" class="primary">拉取订阅</button>
       </div>
+      <div id="diagNotice" class="diag-notice"></div>
     </div>
 
     <div class="card" id="rulesCard">
@@ -1221,9 +1229,10 @@
 
     <div class="card">
       <div class="card-header">
-        <h2><span class="dot"></span>节点列表</h2>
-        <span id="nodeCount" class="badge">0 个节点</span>
+        <h2><span class="dot"></span>节点列表 <span id="nodeCount" class="badge">0 个节点</span></h2>
+        <button type="button" id="testAllNodesBtn" class="soft sm">全部节点测试</button>
       </div>
+      <div id="nodeTestStatus" class="node-test-status"></div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -1233,7 +1242,7 @@
               <th>服务器</th>
               <th>延迟</th>
               <th>带宽</th>
-              <th style="width:90px;">操作</th>
+              <th style="width:150px;">操作</th>
             </tr>
           </thead>
           <tbody id="nodesBody"></tbody>
@@ -1342,23 +1351,34 @@
         : '';
 
       const SUPPORTED_TYPES = new Set(['http', 'https', 'socks5', 'socks', 'trojan', 'ss']);
-      document.getElementById('nodeCount').textContent = `${s.nodes.length} 个节点`;
+      latestNodes = Array.isArray(s.nodes) ? s.nodes : [];
+      document.getElementById('nodeCount').textContent = `${latestNodes.length} 个节点`;
+      const testAllBtn = document.getElementById('testAllNodesBtn');
+      if (testAllBtn) {
+        testAllBtn.disabled = isTestingNodes || latestNodes.length === 0;
+      }
       const nodesBody = document.getElementById('nodesBody');
-      if (!s.nodes.length) {
+      if (!latestNodes.length) {
         nodesBody.innerHTML = `<tr class="empty-row"><td colspan="6">暂无节点，请先在上方拉取订阅</td></tr>`;
       } else {
-        nodesBody.innerHTML = s.nodes.map((n) => {
+        nodesBody.innerHTML = latestNodes.map((n) => {
           const isSel = n.name === s.selectedNode;
           const supported = SUPPORTED_TYPES.has(String(n.type || '').toLowerCase());
           const lat = n.stats?.latencyMs != null ? `${n.stats.latencyMs} ms` : (n.stats?.error ? '失败' : '-');
           const bw = n.stats?.bandwidthMbps != null ? `${n.stats.bandwidthMbps} Mbps` : '-';
+          const isThisTesting = isTestingNodes && testingNodeName === n.name;
           return `<tr class="${isSel ? 'selected' : ''}">
             <td style="font-weight:${isSel ? '600' : '400'};">${esc(n.name)}</td>
             <td><span class="badge">${esc(n.type)}</span>${supported ? '' : ' <span class="badge bad">暂不支持转发</span>'}</td>
             <td class="mono">${esc(n.server)}:${esc(n.port)}</td>
             <td class="mono">${esc(lat)}</td>
             <td class="mono">${esc(bw)}</td>
-            <td><button type="button" class="sm ${isSel ? 'active' : ''}" data-select-node="${esc(n.name)}"${supported ? '' : ' disabled title="当前仅支持 http/https/socks5/trojan/ss"'}>${isSel ? '当前' : '选用'}</button></td>
+            <td>
+              <div class="node-actions">
+                <button type="button" class="sm ${isSel ? 'active' : ''}" data-select-node="${esc(n.name)}"${supported ? '' : ' disabled title="当前仅支持 http/https/socks5/trojan/ss"'}>${isSel ? '当前' : '选用'}</button>
+                <button type="button" class="sm" data-test-node="${esc(n.name)}"${supported && !isTestingNodes ? '' : ' disabled'}>${isThisTesting ? '测速中...' : '测速'}</button>
+              </div>
+            </td>
           </tr>`;
         }).join('');
       }
@@ -1389,23 +1409,148 @@
       renderState(data.state);
     }
 
-    document.getElementById('nodesBody').addEventListener('click', async (e) => {
-      const btn = e.target.closest('button[data-select-node]');
-      if (!btn) return;
-      const name = btn.getAttribute('data-select-node');
-      if (!name) return;
+    let latestNodes = [];
+    let isTestingNodes = false;
+    let testingNodeName = '';
+
+    function setNodeTestStatus(text) {
+      const el = document.getElementById('nodeTestStatus');
+      if (el) el.textContent = text || '';
+    }
+
+    async function testSingleNode(name) {
+      if (isTestingNodes) return;
+      isTestingNodes = true;
+      testingNodeName = name;
+      setNodeTestStatus(`正在测试节点「${name}」延迟...`);
+      await loadState().catch(() => {});
       try {
-        await api('/api/node', 'POST', { name });
+        const latData = await api('/api/test/latency', 'POST', { node: name });
         await loadState();
-        showToast(`已切换节点：${name}`);
+        if (!latData.result?.ok) {
+          const errMsg = latData.result?.error || '连接失败';
+          setNodeTestStatus(`节点「${name}」延迟测试失败：${errMsg}（已跳过带宽测试）`);
+          showToast(`节点「${name}」测速失败`, true);
+          return;
+        }
+        const latencyMs = latData.result.latencyMs;
+        setNodeTestStatus(`节点「${name}」延迟 ${latencyMs} ms，正在测试带宽（最多 8 秒）...`);
+        const bwData = await api('/api/test/bandwidth', 'POST', { node: name });
+        await loadState();
+        if (bwData.result?.ok) {
+          const msg = `节点「${name}」测速完成：延迟 ${latencyMs} ms | 带宽 ${bwData.result.mbps} Mbps`;
+          setNodeTestStatus(msg);
+          showToast(msg);
+        } else {
+          const msg = `节点「${name}」延迟 ${latencyMs} ms | 带宽测试失败：${bwData.result?.error || '未知错误'}`;
+          setNodeTestStatus(msg);
+          showToast(`节点「${name}」带宽测试失败`, true);
+        }
       } catch (err) {
-        showError('选用节点失败', err);
+        setNodeTestStatus(`节点「${name}」测速失败：${err?.message || err}`);
+        showError('节点测速失败', err);
+      } finally {
+        isTestingNodes = false;
+        testingNodeName = '';
+        await loadState().catch(() => {});
+      }
+    }
+
+    async function testAllNodesLatencyAndBandwidth() {
+      if (isTestingNodes) return;
+      const supportedSet = new Set(['http', 'https', 'socks5', 'socks', 'trojan', 'ss']);
+      const targets = latestNodes.filter((n) => supportedSet.has(String(n.type || '').toLowerCase()));
+      if (!targets.length) {
+        showToast('没有可测试的节点', true);
+        return;
+      }
+
+      isTestingNodes = true;
+      const testAllBtn = document.getElementById('testAllNodesBtn');
+      if (testAllBtn) {
+        testAllBtn.disabled = true;
+        testAllBtn.textContent = '测试中...';
+      }
+
+      let okCount = 0;
+      let failCount = 0;
+      const reachable = [];
+
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          const n = targets[i];
+          testingNodeName = n.name;
+          setNodeTestStatus(`延迟测试 (${i + 1}/${targets.length})：${n.name}...`);
+          await loadState().catch(() => {});
+          try {
+            const latData = await api('/api/test/latency', 'POST', { node: n.name });
+            if (latData.result?.ok) {
+              reachable.push(n.name);
+            } else {
+              failCount++;
+            }
+          } catch {
+            failCount++;
+          }
+          await loadState().catch(() => {});
+        }
+
+        for (let i = 0; i < reachable.length; i++) {
+          const name = reachable[i];
+          testingNodeName = name;
+          setNodeTestStatus(`带宽测试 (${i + 1}/${reachable.length})：${name}...`);
+          await loadState().catch(() => {});
+          try {
+            const bwData = await api('/api/test/bandwidth', 'POST', { node: name });
+            if (bwData.result?.ok) okCount++;
+          } catch {
+            // Continue testing remaining nodes
+          }
+          await loadState().catch(() => {});
+        }
+
+        const summary = `全部节点测试完成：共 ${targets.length} 个，延迟可用 ${reachable.length} 个（带宽成功 ${okCount} 个），不可用 ${failCount} 个`;
+        setNodeTestStatus(summary);
+        showToast(summary);
+      } finally {
+        isTestingNodes = false;
+        testingNodeName = '';
+        if (testAllBtn) {
+          testAllBtn.textContent = '全部节点测试';
+        }
+        await loadState().catch(() => {});
+      }
+    }
+
+    document.getElementById('nodesBody').addEventListener('click', async (e) => {
+      const selBtn = e.target.closest('button[data-select-node]');
+      if (selBtn) {
+        const name = selBtn.getAttribute('data-select-node');
+        if (!name) return;
+        try {
+          await api('/api/node', 'POST', { name });
+          await loadState();
+          showToast(`已切换节点：${name}`);
+        } catch (err) {
+          showError('选用节点失败', err);
+        }
+        return;
+      }
+
+      const testBtn = e.target.closest('button[data-test-node]');
+      if (testBtn) {
+        const name = testBtn.getAttribute('data-test-node');
+        if (!name) return;
+        await testSingleNode(name);
       }
     });
 
+    document.getElementById('testAllNodesBtn').onclick = () => {
+      testAllNodesLatencyAndBandwidth();
+    };
+
     function showError(prefix, err) {
       const msg = `${prefix}: ${err?.message || err}`;
-      document.getElementById('testResult').textContent = msg;
       showToast(msg, true);
     }
 
@@ -1441,55 +1586,19 @@
 
     document.getElementById('refreshSubBtn').onclick = async () => {
       const url = document.getElementById('subUrlInput').value.trim();
-      const out = document.getElementById('testResult');
-      out.textContent = '正在拉取订阅...';
+      const btn = document.getElementById('refreshSubBtn');
+      btn.disabled = true;
+      btn.textContent = '拉取中...';
       try {
         const data = await api('/api/subscription/refresh', 'POST', { url });
         const msg = `订阅更新成功：${data.result.nodeCount} 个节点，${data.result.ruleCount} 条规则`;
-        out.textContent = msg;
         renderState(data.state);
         showToast(msg);
       } catch (e) {
         showError('订阅失败', e);
-      }
-    };
-
-    document.getElementById('testConnBtn').onclick = async () => {
-      const out = document.getElementById('testResult');
-      out.textContent = '正在测试连通性...';
-      try {
-        const data = await api('/api/test/connectivity', 'POST', {});
-        const r = data.result;
-        out.textContent = `直连: ${r.direct.ok ? r.direct.rttMs + 'ms' : r.direct.error} | 代理: ${r.proxy.ok ? r.proxy.latencyMs + 'ms' : r.proxy.error}`;
-      } catch (err) {
-        showError('连通性测试失败', err);
-      }
-    };
-
-    document.getElementById('testLatencyBtn').onclick = async () => {
-      const out = document.getElementById('testResult');
-      out.textContent = '正在测试全部节点延迟...';
-      try {
-        await api('/api/test/latency', 'POST', {});
-        out.textContent = '节点延迟测试完成';
-        await loadState();
-        showToast('全部节点延迟测试完成');
-      } catch (err) {
-        showError('延迟测试失败', err);
-      }
-    };
-
-    document.getElementById('testBwBtn').onclick = async () => {
-      const out = document.getElementById('testResult');
-      out.textContent = '正在采样带宽（最多 8 秒）...';
-      try {
-        const data = await api('/api/test/bandwidth', 'POST', {});
-        out.textContent = data.result.ok
-          ? `带宽: ${data.result.mbps} Mbps (${data.result.bytes} bytes / ${data.result.elapsedSec.toFixed(1)}s)`
-          : `测速失败: ${data.result.error}`;
-        await loadState();
-      } catch (err) {
-        showError('带宽测试失败', err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '拉取订阅';
       }
     };
 
@@ -1509,7 +1618,6 @@
         const data = await api('/api/settings', 'POST', { listenPort: port });
         renderState(data.state);
         const msg = `端口已更新：127.0.0.1:${data.state.inboundPort}`;
-        document.getElementById('testResult').textContent = msg;
         showToast(msg);
       } catch (err) {
         showError('保存端口失败', err);
@@ -1890,7 +1998,6 @@
           state.dirty = false;
           renderState(data.state);
           const msg = `已保存 ${lines.length} 条自定义规则`;
-          document.getElementById('testResult').textContent = msg;
           showToast(msg);
         } catch (err) {
           showError('保存规则失败', err);
@@ -1983,7 +2090,6 @@
         document.getElementById('shutdownBtn').disabled = true;
         document.getElementById('statusDot').className = 'status-dot';
         document.getElementById('inboundInfo').textContent = '服务已停止';
-        document.getElementById('testResult').textContent = '后台服务已退出，可关闭本页面。';
         showToast('后台服务已退出');
       } catch (err) {
         showError('退出服务失败', err);
