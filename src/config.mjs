@@ -9,9 +9,16 @@ export function getDataDir(overrideDir) {
   return path.join(os.homedir(), '.clash-proxy');
 }
 
+export const PANEL_MODES = ['rule', 'proxy'];
+
+export function normalizePanelMode(mode) {
+  if (mode === 'proxy' || mode === 'on') return 'proxy';
+  return 'rule';
+}
+
 export const DEFAULT_PANEL = {
   enabled: false,
-  mode: 'auto', // 'auto' | 'on' | 'off'
+  mode: 'rule', // 'rule' | 'proxy'
   listenPort: 7897, // 0 = ephemeral loopback port for proxy inbound
   panelPort: 7898, // 0 = ephemeral loopback port for web panel
   auto: {
@@ -120,7 +127,16 @@ export class ConfigStore {
     this.subMetaPath = path.join(this.dataDir, 'subscription.meta.json');
     this.subUrlPath = path.join(this.dataDir, 'sub.url');
 
-    this.panel = readJsonSafe(this.panelPath, DEFAULT_PANEL);
+    const loadedPanel = readJsonSafe(this.panelPath, DEFAULT_PANEL);
+    const normalizedMode = normalizePanelMode(loadedPanel.mode);
+    this.panel = {
+      ...DEFAULT_PANEL,
+      ...loadedPanel,
+      mode: normalizedMode,
+    };
+    if (loadedPanel.mode !== normalizedMode) {
+      this.savePanel();
+    }
     this.state = readJsonSafe(this.statePath, DEFAULT_STATE);
   }
 

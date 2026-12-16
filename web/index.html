@@ -7,128 +7,1087 @@
   <title>gemini-clash-proxy 控制面板</title>
   <style>
     :root {
-      --bg: #ffffff;
+      --bg: #f1f5f9;
+      --bg-subtle: #f8fafc;
       --card: #ffffff;
-      --input-bg: #f8fafc;
       --border: #e2e8f0;
+      --border-strong: #cbd5e1;
       --text: #0f172a;
+      --text-secondary: #334155;
       --muted: #64748b;
       --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
       --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --ok-border: #a7f3d0;
       --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --warn-border: #fde68a;
       --bad: #dc2626;
+      --bad-soft: #fef2f2;
+      --bad-border: #fecaca;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 1px rgba(15, 23, 42, 0.03);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Code", monospace;
     }
+
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: var(--font-sans);
+      background: linear-gradient(180deg, #eef2ff 0%, var(--bg) 220px);
       color: var(--text);
-      padding: 20px;
-      line-height: 1.5;
+      padding: 24px 20px 40px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
-    .container { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      gap: 18px;
+    }
+
+    /* Header */
     header {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 12px; padding: 16px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 22px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
     }
-    h1 { margin: 0; font-size: 18px; font-weight: 600; }
-    .sub { color: var(--muted); font-size: 12px; }
-    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.5px;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .brand-meta {
+      margin-top: 3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .port-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+      display: inline-block;
+    }
+    .status-dot.on {
+      background: var(--ok);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.18);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Form Controls & Buttons */
     button, select, input, textarea {
-      background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 7px 12px; font-size: 13px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.05s ease;
     }
-    button { cursor: pointer; background: #ffffff; transition: border-color .15s, background .15s; }
-    button:hover { border-color: var(--accent); background: #f8fafc; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
-    button.primary:hover { background: #1d4ed8; }
-    button.active { border-color: var(--ok); color: var(--ok); background: rgba(5, 150, 105, 0.06); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    button {
+      cursor: pointer;
+      background: #ffffff;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: var(--bg-subtle);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(0.5px);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.active {
+      background: var(--ok-soft);
+      border-color: var(--ok-border);
+      color: var(--ok);
+      font-weight: 600;
+    }
+    button.active:hover:not(:disabled) {
+      background: #d1fae5;
+      border-color: #6ee7b7;
+    }
+
+    button.soft {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+    button.soft:hover:not(:disabled) {
+      background: #dbeafe;
+      border-color: #93c5fd;
+    }
+
+    button.danger {
+      background: #ffffff;
+      border-color: var(--bad-border);
+      color: var(--bad);
+    }
+    button.danger:hover:not(:disabled) {
+      background: var(--bad-soft);
+      border-color: #fca5a5;
+    }
+
+    button.sm {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+
+    /* Layout & Cards */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 18px;
+    }
+
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 22px;
+      box-shadow: var(--shadow-sm);
     }
-    .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
-    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .row input[type="text"], .row input[type="url"] { flex: 1; min-width: 200px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 500; }
-    tr.selected { background: rgba(37, 99, 235, 0.07); }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card h2 .dot {
+      width: 4px;
+      height: 15px;
+      border-radius: 4px;
+      background: var(--accent);
+      display: inline-block;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .row input[type="text"],
+    .row input[type="url"] {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    /* Status / Test Output Banner */
+    .result-box {
+      margin-top: 12px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+    }
+
+    .result-box:empty::before {
+      content: "等待操作或测试结果...";
+      color: #94a3b8;
+      font-family: var(--font-sans);
+    }
+
+    .diag-notice {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--warn);
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+    }
+    .diag-notice:empty {
+      display: none;
+    }
+
+    /* Custom Rules Structured Editor & Syntax Guide */
+    .rules-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .rules-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .rule-editor {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .seg-btn:hover:not(.is-active) {
+      background: rgba(15, 23, 42, 0.04);
+      color: var(--text);
+    }
+
+    .seg-btn.is-active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .rule-add-form {
+      display: grid;
+      grid-template-columns: minmax(155px, 0.95fr) minmax(180px, 2fr) 115px auto;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .rule-select,
+    .rule-input,
+    .rule-row select,
+    .rule-row input {
+      width: 100%;
+      min-width: 0;
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      color: var(--text);
+      font-size: 12.5px;
+    }
+
+    .rule-row input,
+    .rule-add-form input {
+      font-family: var(--font-mono);
+    }
+
+    .rule-input:disabled,
+    .rule-row input:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      background: var(--bg-subtle);
+    }
+
+    .rule-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .rule-group {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .rule-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 14px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--text);
+    }
+
+    .rule-group-proxy .rule-group-header {
+      border-left: 4px solid var(--warn);
+    }
+
+    .rule-group-direct .rule-group-header {
+      border-left: 4px solid var(--ok);
+    }
+
+    .rule-group-reject .rule-group-header {
+      border-left: 4px solid var(--bad);
+    }
+
+    .rule-group-other .rule-group-header {
+      border-left: 4px solid var(--border-strong);
+    }
+
+    .rule-group-count {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .rule-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .rule-row {
+      display: grid;
+      grid-template-columns: minmax(155px, 0.95fr) minmax(180px, 2fr) 115px 38px;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .rule-row:first-child {
+      border-top: 0;
+    }
+
+    .rule-row.is-invalid .rule-pattern-input {
+      border-color: var(--bad);
+    }
+
+    .rule-delete-btn {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      color: var(--bad);
+      cursor: pointer;
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .rule-delete-btn:hover {
+      background: var(--bad-soft);
+      border-color: var(--bad-border);
+    }
+
+    .rule-empty {
+      padding: 12px 14px;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .rule-other-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .rule-other-row:first-child {
+      border-top: 0;
+    }
+
+    .rule-other-row code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--text);
+    }
+
+    .rule-other-error {
+      margin-left: 8px;
+      color: var(--bad);
+      font-size: 12px;
+    }
+
+    .rules-textarea {
+      width: 100%;
+      min-height: 180px;
+      resize: vertical;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.65;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      color: var(--text);
+      -webkit-user-select: text !important;
+      user-select: text !important;
+      cursor: text;
+    }
+
+    .rule-hint {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 760px) {
+      .rule-add-form,
+      .rule-row {
+        grid-template-columns: 1fr;
+      }
+
+      .rule-delete-btn {
+        width: 100%;
+      }
+    }
+
+    .syntax-guide {
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    .syntax-guide summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+      background: #f8fafc;
+    }
+
+    .syntax-guide summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .syntax-guide summary::after {
+      content: "展开 ▾";
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--accent);
+    }
+
+    .syntax-guide[open] summary {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .syntax-guide[open] summary::after {
+      content: "收起 ▴";
+    }
+
+    .syntax-body {
+      padding: 14px 16px;
+      display: grid;
+      gap: 14px;
+      background: #ffffff;
+    }
+
+    .syntax-intro {
+      display: grid;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .syntax-intro code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: var(--text);
+    }
+
+    .priority-flow {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .priority-step {
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .priority-step.highlight {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .syntax-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .syntax-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .syntax-table th,
+    .syntax-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .syntax-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .syntax-table th {
+      background: var(--bg-subtle);
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .examples-section {
+      display: grid;
+      gap: 8px;
+    }
+
+    .examples-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .example-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .example-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .example-chip:hover {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .example-chip .chip-code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .example-chip:hover .chip-code {
+      color: var(--accent);
+    }
+
+    /* Tables */
+    .table-wrap {
+      max-height: 320px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-subtle);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+      z-index: 1;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    tr.selected {
+      background: var(--accent-soft);
+    }
+    tr.selected:hover {
+      background: #e0edff;
+    }
+
+    .empty-row td {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px 12px;
+    }
+
+    /* Badges */
     .badge {
-      display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 500;
-      border: 1px solid var(--border); background: #f8fafc;
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      line-height: 1.4;
     }
-    .badge.ok { color: var(--ok); border-color: rgba(5, 150, 105, .35); background: rgba(5, 150, 105, .06); }
-    .badge.warn { color: var(--warn); border-color: rgba(217, 119, 6, .35); background: rgba(217, 119, 6, .06); }
-    .badge.bad { color: var(--bad); border-color: rgba(220, 38, 38, .35); background: rgba(220, 38, 38, .06); }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-    .notice { font-size: 12px; color: var(--muted); }
-    .scroll { max-height: 300px; overflow-y: auto; }
+    .badge.ok {
+      color: var(--ok);
+      border-color: var(--ok-border);
+      background: var(--ok-soft);
+    }
+    .badge.warn {
+      color: var(--warn);
+      border-color: var(--warn-border);
+      background: var(--warn-soft);
+    }
+    .badge.bad {
+      color: var(--bad);
+      border-color: var(--bad-border);
+      background: var(--bad-soft);
+    }
+    .badge.accent {
+      color: var(--accent);
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .footer-notice {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      padding: 4px 12px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 1000;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .toast.error {
+      background: var(--bad);
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 14px 12px 28px; }
+      header, .card { padding: 14px 16px; }
+      .grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <div>
-        <h1>gemini-clash-proxy <span id="appVersion" class="badge">v1.0.0</span></h1>
-        <div class="sub">按需本地代理面板 · 不修改系统代理 / WinHTTP · <span id="inboundInfo" class="mono"></span></div>
+      <div class="brand">
+        <div class="brand-icon">GP</div>
+        <div>
+          <div class="brand-title">
+            <h1>gemini-clash-proxy</h1>
+            <span id="appVersion" class="badge accent">v1.0.0</span>
+          </div>
+          <div class="brand-meta">
+            <span>按需本地代理面板 · 不修改系统代理 / WinHTTP</span>
+            <span class="port-pill">
+              <span id="statusDot" class="status-dot"></span>
+              <span id="inboundInfo">加载中...</span>
+            </span>
+          </div>
+        </div>
       </div>
       <div class="controls">
         <button id="toggleBtn" class="primary">加载中...</button>
-        <select id="modeSelect">
-          <option value="auto">Auto（规则 + RTT 探活）</option>
-          <option value="on">On（规则外全代理）</option>
-          <option value="off">Off（全直连）</option>
+        <select id="modeSelect" aria-label="分流模式">
+          <option value="rule">规则模式</option>
+          <option value="proxy">代理模式</option>
         </select>
         <button id="refreshStateBtn">刷新状态</button>
-        <button id="shutdownBtn" style="border-color: rgba(248,113,113,.4); color: var(--bad);">退出服务</button>
+        <button id="shutdownBtn" class="danger">退出服务</button>
       </div>
     </header>
 
     <div class="grid">
       <div class="card">
-        <h2>订阅管理 <span id="subMeta" class="sub"></span></h2>
+        <div class="card-header">
+          <h2><span class="dot"></span>订阅管理</h2>
+          <span id="subMeta" class="sub"></span>
+        </div>
         <div class="row">
           <input id="subUrlInput" type="url" placeholder="输入 Clash YAML 或节点订阅链接（不回显已保存 URL）" />
-          <button id="refreshSubBtn">拉取订阅</button>
+          <button id="refreshSubBtn" class="primary">拉取订阅</button>
         </div>
-        <div id="diagNotice" class="notice" style="margin-top:8px;"></div>
+        <div id="diagNotice" class="diag-notice"></div>
       </div>
 
       <div class="card">
-        <h2>连通性与测速</h2>
+        <div class="card-header">
+          <h2><span class="dot"></span>连通性与测速</h2>
+          <span class="sub">测试当前节点可用性与速度</span>
+        </div>
         <div class="row">
           <button id="testConnBtn">直连 vs 代理对比</button>
           <button id="testLatencyBtn">全节点延迟</button>
           <button id="testBwBtn">当前节点带宽</button>
         </div>
-        <div id="testResult" class="mono" style="margin-top:10px; color: var(--muted);"></div>
+        <div id="testResult" class="result-box"></div>
       </div>
     </div>
 
-    <div class="card">
-      <h2>Antigravity 接入与自定义规则</h2>
-      <div class="row" style="margin-bottom:10px;">
-        <label class="sub" for="listenPortInput">固定监听端口（0 为随机）：</label>
-        <input id="listenPortInput" type="number" min="0" max="65535" style="width:110px;" />
-        <button id="savePortBtn">保存端口</button>
-        <button id="fillGoogleRulesBtn">填入 Google API 规则</button>
-        <button id="saveRulesBtn">保存规则</button>
+    <div class="card" id="rulesCard">
+      <div class="card-header">
+        <h2><span class="dot"></span>自定义规则</h2>
+        <span class="sub">按代理 / 直连 / 拒绝分组编排，保存后立即生效</span>
       </div>
-      <textarea id="extraRulesInput" rows="4" class="mono" style="width:100%; resize:vertical;" placeholder="每行一条规则，例如：DOMAIN-SUFFIX,googleapis.com,PROXY"></textarea>
-      <div class="row" style="margin-top:10px;">
-        <span class="sub">PowerShell 启动命令：</span>
-        <input id="launchCmdInput" type="text" readonly class="mono" />
-        <button id="copyLaunchBtn">复制命令</button>
+
+      <div class="rules-toolbar">
+        <div class="rules-group">
+          <label class="sub" for="listenPortInput">固定监听端口（0 为随机）：</label>
+          <input id="listenPortInput" type="number" min="0" max="65535" style="width:104px;" />
+          <button type="button" id="savePortBtn">保存端口</button>
+        </div>
+        <div class="rules-group">
+          <div class="segmented" id="ruleViewTabs">
+            <button type="button" class="seg-btn is-active" data-rule-view="visual">可视化编排</button>
+            <button type="button" class="seg-btn" data-rule-view="raw">原始文本</button>
+          </div>
+          <button type="button" id="saveRulesBtn" class="primary">保存规则</button>
+        </div>
       </div>
+
+      <div class="rule-editor" id="ruleEditor">
+        <div id="ruleVisualView">
+          <form id="ruleAddForm" class="rule-add-form">
+            <select id="ruleAddType" class="rule-select" aria-label="规则类型"></select>
+            <input
+              id="ruleAddPattern"
+              class="rule-input"
+              type="text"
+              placeholder="如 googleapis.com"
+              autocomplete="off"
+              aria-label="匹配内容"
+            />
+            <select id="ruleAddAction" class="rule-select" aria-label="规则动作"></select>
+            <button type="submit" id="ruleAddBtn" class="soft">添加规则</button>
+          </form>
+
+          <div id="ruleGroups" class="rule-groups" style="margin-top:12px;"></div>
+        </div>
+
+        <div id="ruleRawView" hidden>
+          <textarea
+            id="extraRulesInput"
+            rows="10"
+            class="rules-textarea"
+            spellcheck="false"
+            placeholder="# 每行一条规则，格式：类型,匹配内容,动作&#10;DOMAIN-SUFFIX,googleapis.com,PROXY&#10;IP-CIDR,192.168.201.78/32,DIRECT&#10;MATCH,PROXY"
+          ></textarea>
+          <p class="rule-hint">原始文本与可视化编排双向同步；注释行和无法解析的行会保留在“其他 / 待修正”分组，不会丢失。</p>
+        </div>
+      </div>
+
+      <details class="syntax-guide" open>
+        <summary>自定义规则语法说明与示例参考</summary>
+        <div class="syntax-body">
+          <div class="syntax-intro">
+            <div><strong>基本格式：</strong><code>规则类型,匹配内容,动作</code>（<code>MATCH</code> 为 <code>MATCH,动作</code>），支持 <code>#</code> 开头写注释，按从上到下顺序匹配。</div>
+            <div><strong>支持动作：</strong>
+              <span class="badge warn">PROXY</span> 走当前代理节点 &nbsp;
+              <span class="badge ok">DIRECT</span> 本地直连 &nbsp;
+              <span class="badge bad">REJECT</span> 拒绝连接
+            </div>
+            <div class="priority-flow">
+              <span><strong>匹配优先级：</strong></span>
+              <span class="priority-step highlight">1. 自定义规则</span>
+              <span>→</span>
+              <span class="priority-step">2. 订阅规则 (DIRECT/REJECT)</span>
+              <span>→</span>
+              <span class="priority-step">3. 内置国内/内网直连</span>
+              <span>→</span>
+              <span class="priority-step">4. 模式兜底（规则模式未命中直连 / 代理模式未命中走代理）</span>
+            </div>
+          </div>
+
+          <div class="syntax-table-wrap">
+            <table class="syntax-table">
+              <thead>
+                <tr>
+                  <th style="width:150px;">规则类型</th>
+                  <th>匹配说明</th>
+                  <th>示例</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="badge accent mono">DOMAIN</span></td>
+                  <td>精确匹配完整域名</td>
+                  <td class="mono">DOMAIN,api.github.com,PROXY</td>
+                </tr>
+                <tr>
+                  <td><span class="badge accent mono">DOMAIN-SUFFIX</span></td>
+                  <td>匹配域名本身及其所有子域名（最常用）</td>
+                  <td class="mono">DOMAIN-SUFFIX,googleapis.com,PROXY</td>
+                </tr>
+                <tr>
+                  <td><span class="badge accent mono">DOMAIN-KEYWORD</span></td>
+                  <td>域名包含指定关键词即命中</td>
+                  <td class="mono">DOMAIN-KEYWORD,google,PROXY</td>
+                </tr>
+                <tr>
+                  <td><span class="badge accent mono">IP-CIDR / IP-CIDR6</span></td>
+                  <td>匹配目标 IPv4 / IPv6 网段</td>
+                  <td class="mono">IP-CIDR,192.168.0.0/16,DIRECT</td>
+                </tr>
+                <tr>
+                  <td><span class="badge accent mono">GEOIP</span></td>
+                  <td>匹配内置国内域名与保留/内网 IP（仅支持 <code>CN</code>）</td>
+                  <td class="mono">GEOIP,CN,DIRECT</td>
+                </tr>
+                <tr>
+                  <td><span class="badge accent mono">MATCH</span></td>
+                  <td>兜底规则，匹配所有未被前面命中的流量</td>
+                  <td class="mono">MATCH,PROXY</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="examples-section">
+            <div class="examples-title">常用场景示例（点击即可追加到上方规则列表，记得点「保存规则」）：</div>
+            <div class="example-chips" id="exampleChips">
+              <button type="button" class="example-chip" data-rules="DOMAIN-SUFFIX,googleapis.com,PROXY|DOMAIN-SUFFIX,google.com,PROXY|DOMAIN-SUFFIX,gstatic.com,PROXY">
+                <span>+ Google API 走代理</span>
+                <span class="chip-code">google / googleapis → PROXY</span>
+              </button>
+              <button type="button" class="example-chip" data-rules="DOMAIN-SUFFIX,github.com,PROXY|DOMAIN-SUFFIX,githubusercontent.com,PROXY">
+                <span>+ GitHub 走代理</span>
+                <span class="chip-code">github.com → PROXY</span>
+              </button>
+              <button type="button" class="example-chip" data-rules="DOMAIN-SUFFIX,openai.com,PROXY|DOMAIN-SUFFIX,anthropic.com,PROXY">
+                <span>+ OpenAI / Claude 走代理</span>
+                <span class="chip-code">openai / anthropic → PROXY</span>
+              </button>
+              <button type="button" class="example-chip" data-rules="DOMAIN-SUFFIX,example-internal.com,DIRECT">
+                <span>+ 指定域名强制直连</span>
+                <span class="chip-code">example-internal.com → DIRECT</span>
+              </button>
+              <button type="button" class="example-chip" data-rules="IP-CIDR,10.0.0.0/8,DIRECT|IP-CIDR,172.16.0.0/12,DIRECT">
+                <span>+ 内网网段直连</span>
+                <span class="chip-code">10.0.0.0/8 → DIRECT</span>
+              </button>
+              <button type="button" class="example-chip" data-rules="DOMAIN-SUFFIX,doubleclick.net,REJECT">
+                <span>+ 拦截广告/追踪域名</span>
+                <span class="chip-code">doubleclick.net → REJECT</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
 
     <div class="card">
-      <h2>节点列表 <span id="nodeCount" class="sub"></span></h2>
-      <div class="scroll">
+      <div class="card-header">
+        <h2><span class="dot"></span>节点列表</h2>
+        <span id="nodeCount" class="badge">0 个节点</span>
+      </div>
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
@@ -137,7 +1096,7 @@
               <th>服务器</th>
               <th>延迟</th>
               <th>带宽</th>
-              <th>操作</th>
+              <th style="width:90px;">操作</th>
             </tr>
           </thead>
           <tbody id="nodesBody"></tbody>
@@ -146,18 +1105,18 @@
     </div>
 
     <div class="card">
-      <h2>
-        决策日志
-        <button id="clearDecisionsBtn">清空</button>
-      </h2>
-      <div class="scroll">
+      <div class="card-header">
+        <h2><span class="dot"></span>决策日志</h2>
+        <button id="clearDecisionsBtn" class="sm">清空日志</button>
+      </div>
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>时间</th>
-              <th>通道</th>
+              <th style="width:90px;">时间</th>
+              <th style="width:110px;">通道</th>
               <th>目标</th>
-              <th>决策</th>
+              <th style="width:90px;">决策</th>
               <th>原因</th>
             </tr>
           </thead>
@@ -166,13 +1125,26 @@
       </div>
     </div>
 
-    <div class="notice">
+    <div class="footer-notice">
       免责声明：本软件仅提供本地请求转发、规则分流与管理界面，不提供任何节点、订阅、账号或服务器。使用者须自行确保用途符合所在地法律法规。
     </div>
   </div>
 
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <script>
     const TOKEN = document.querySelector('meta[name="clash-proxy-token"]')?.content || '';
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = isError ? 'toast error show' : 'toast show';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('show');
+      }, 2600);
+    }
 
     async function api(path, method = 'GET', body = null) {
       const opts = {
@@ -207,22 +1179,21 @@
       toggleBtn.textContent = s.enabled ? '代理：已开启' : '代理：已关闭';
       toggleBtn.className = s.enabled ? 'active' : 'primary';
 
-      document.getElementById('modeSelect').value = s.mode;
+      const statusDot = document.getElementById('statusDot');
+      statusDot.className = s.enabled && s.inboundPort ? 'status-dot on' : 'status-dot';
+
+      document.getElementById('modeSelect').value = s.mode === 'proxy' ? 'proxy' : 'rule';
       document.getElementById('inboundInfo').textContent = s.inboundPort
-        ? `本地混合端口 127.0.0.1:${s.inboundPort}`
+        ? `127.0.0.1:${s.inboundPort}`
         : '入站未启动';
 
       const portInput = document.getElementById('listenPortInput');
       if (document.activeElement !== portInput) {
         portInput.value = s.listenPort ?? 7897;
       }
-      const rulesInput = document.getElementById('extraRulesInput');
-      if (document.activeElement !== rulesInput) {
-        rulesInput.value = (s.extraRules || []).join('\n');
+      if (window.RuleEditor) {
+        window.RuleEditor.setStateFromServer(s.extraRules || []);
       }
-      const activePort = s.inboundPort || s.listenPort || 7897;
-      document.getElementById('launchCmdInput').value =
-        `$env:HTTP_PROXY="http://127.0.0.1:${activePort}"; $env:HTTPS_PROXY="http://127.0.0.1:${activePort}"; agy`;
 
       document.getElementById('subMeta').textContent = s.subscriptionMeta?.updatedAt
         ? `更新于 ${new Date(s.subscriptionMeta.updatedAt).toLocaleString()}`
@@ -236,32 +1207,39 @@
       const SUPPORTED_TYPES = new Set(['http', 'https', 'socks5', 'socks', 'trojan', 'ss']);
       document.getElementById('nodeCount').textContent = `${s.nodes.length} 个节点`;
       const nodesBody = document.getElementById('nodesBody');
-      nodesBody.innerHTML = s.nodes.map((n) => {
-        const isSel = n.name === s.selectedNode;
-        const supported = SUPPORTED_TYPES.has(String(n.type || '').toLowerCase());
-        const lat = n.stats?.latencyMs != null ? `${n.stats.latencyMs} ms` : (n.stats?.error ? '失败' : '-');
-        const bw = n.stats?.bandwidthMbps != null ? `${n.stats.bandwidthMbps} Mbps` : '-';
-        return `<tr class="${isSel ? 'selected' : ''}">
-          <td>${esc(n.name)}</td>
-          <td><span class="badge">${esc(n.type)}</span>${supported ? '' : ' <span class="badge bad">暂不支持转发</span>'}</td>
-          <td class="mono">${esc(n.server)}:${esc(n.port)}</td>
-          <td class="mono">${esc(lat)}</td>
-          <td class="mono">${esc(bw)}</td>
-          <td><button type="button" data-select-node="${esc(n.name)}"${supported ? '' : ' disabled title="当前仅支持 http/https/socks5/trojan/ss"'}>${isSel ? '当前' : '选用'}</button></td>
-        </tr>`;
-      }).join('');
+      if (!s.nodes.length) {
+        nodesBody.innerHTML = `<tr class="empty-row"><td colspan="6">暂无节点，请先在上方拉取订阅</td></tr>`;
+      } else {
+        nodesBody.innerHTML = s.nodes.map((n) => {
+          const isSel = n.name === s.selectedNode;
+          const supported = SUPPORTED_TYPES.has(String(n.type || '').toLowerCase());
+          const lat = n.stats?.latencyMs != null ? `${n.stats.latencyMs} ms` : (n.stats?.error ? '失败' : '-');
+          const bw = n.stats?.bandwidthMbps != null ? `${n.stats.bandwidthMbps} Mbps` : '-';
+          return `<tr class="${isSel ? 'selected' : ''}">
+            <td style="font-weight:${isSel ? '600' : '400'};">${esc(n.name)}</td>
+            <td><span class="badge">${esc(n.type)}</span>${supported ? '' : ' <span class="badge bad">暂不支持转发</span>'}</td>
+            <td class="mono">${esc(n.server)}:${esc(n.port)}</td>
+            <td class="mono">${esc(lat)}</td>
+            <td class="mono">${esc(bw)}</td>
+            <td><button type="button" class="sm ${isSel ? 'active' : ''}" data-select-node="${esc(n.name)}"${supported ? '' : ' disabled title="当前仅支持 http/https/socks5/trojan/ss"'}>${isSel ? '当前' : '选用'}</button></td>
+          </tr>`;
+        }).join('');
+      }
 
-      const decBody = document.getElementById('decisionsBody');
       renderDecisions(s.decisions || []);
     }
 
     function renderDecisions(decisions) {
       const decBody = document.getElementById('decisionsBody');
-      decBody.innerHTML = (decisions || []).slice(0, 80).map((d) => {
+      if (!decisions || !decisions.length) {
+        decBody.innerHTML = `<tr class="empty-row"><td colspan="5">暂无流量决策记录</td></tr>`;
+        return;
+      }
+      decBody.innerHTML = decisions.slice(0, 80).map((d) => {
         const cls = d.action === 'PROXY' ? 'warn' : d.action === 'REJECT' ? 'bad' : 'ok';
         return `<tr>
           <td class="mono">${esc(d.ts.slice(11, 19))}</td>
-          <td>${esc(d.channel)}</td>
+          <td><span class="badge">${esc(d.channel)}</span></td>
           <td class="mono">${esc(d.host)}:${esc(d.port)}</td>
           <td><span class="badge ${cls}">${esc(d.action)}</span></td>
           <td class="mono">${esc(d.reason)}</td>
@@ -279,23 +1257,26 @@
       if (!btn) return;
       const name = btn.getAttribute('data-select-node');
       if (!name) return;
-      const out = document.getElementById('testResult');
       try {
         await api('/api/node', 'POST', { name });
         await loadState();
+        showToast(`已切换节点：${name}`);
       } catch (err) {
-        out.textContent = '选用节点失败: ' + err.message;
+        showError('选用节点失败', err);
       }
     });
 
     function showError(prefix, err) {
-      document.getElementById('testResult').textContent = `${prefix}: ${err?.message || err}`;
+      const msg = `${prefix}: ${err?.message || err}`;
+      document.getElementById('testResult').textContent = msg;
+      showToast(msg, true);
     }
 
     document.getElementById('toggleBtn').onclick = async () => {
       try {
-        await api('/api/toggle', 'POST', {});
+        const res = await api('/api/toggle', 'POST', {});
         await loadState();
+        showToast(res.enabled ? '代理已开启' : '代理已关闭');
       } catch (err) {
         showError('切换代理状态失败', err);
       }
@@ -305,6 +1286,8 @@
       try {
         await api('/api/mode', 'POST', { mode: e.target.value });
         await loadState();
+        const modeText = e.target.value === 'proxy' ? '代理模式' : '规则模式';
+        showToast(`已切换模式：${modeText}`);
       } catch (err) {
         showError('切换模式失败', err);
       }
@@ -313,6 +1296,7 @@
     document.getElementById('refreshStateBtn').onclick = async () => {
       try {
         await loadState();
+        showToast('状态已刷新');
       } catch (err) {
         showError('刷新状态失败', err);
       }
@@ -324,10 +1308,12 @@
       out.textContent = '正在拉取订阅...';
       try {
         const data = await api('/api/subscription/refresh', 'POST', { url });
-        out.textContent = `订阅更新成功：${data.result.nodeCount} 个节点，${data.result.ruleCount} 条规则`;
+        const msg = `订阅更新成功：${data.result.nodeCount} 个节点，${data.result.ruleCount} 条规则`;
+        out.textContent = msg;
         renderState(data.state);
+        showToast(msg);
       } catch (e) {
-        out.textContent = `订阅失败：${e.message}`;
+        showError('订阅失败', e);
       }
     };
 
@@ -350,6 +1336,7 @@
         await api('/api/test/latency', 'POST', {});
         out.textContent = '节点延迟测试完成';
         await loadState();
+        showToast('全部节点延迟测试完成');
       } catch (err) {
         showError('延迟测试失败', err);
       }
@@ -373,6 +1360,7 @@
       try {
         await api('/api/decisions/clear', 'POST', {});
         await loadState();
+        showToast('决策日志已清空');
       } catch (err) {
         showError('清空日志失败', err);
       }
@@ -383,49 +1371,471 @@
         const port = Number(document.getElementById('listenPortInput').value);
         const data = await api('/api/settings', 'POST', { listenPort: port });
         renderState(data.state);
-        document.getElementById('testResult').textContent = `端口已更新：127.0.0.1:${data.state.inboundPort}`;
+        const msg = `端口已更新：127.0.0.1:${data.state.inboundPort}`;
+        document.getElementById('testResult').textContent = msg;
+        showToast(msg);
       } catch (err) {
         showError('保存端口失败', err);
       }
     };
 
-    document.getElementById('fillGoogleRulesBtn').onclick = () => {
-      const el = document.getElementById('extraRulesInput');
-      const existing = el.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      const needed = [
-        'DOMAIN-SUFFIX,googleapis.com,PROXY',
-        'DOMAIN-SUFFIX,google.com,PROXY',
-        'DOMAIN-SUFFIX,gstatic.com,PROXY',
+    (() => {
+      const TYPES = [
+        'DOMAIN-SUFFIX',
+        'DOMAIN',
+        'DOMAIN-KEYWORD',
+        'IP-CIDR',
+        'IP-CIDR6',
+        'GEOIP',
+        'MATCH',
       ];
-      for (const r of needed) {
-        if (!existing.includes(r)) existing.push(r);
-      }
-      el.value = existing.join('\n');
-    };
+      const ACTIONS = ['PROXY', 'DIRECT', 'REJECT'];
+      const ACTION_LABEL = {
+        PROXY: '代理规则 (PROXY)',
+        DIRECT: '直连规则 (DIRECT)',
+        REJECT: '拒绝规则 (REJECT)',
+      };
+      const PLACEHOLDERS = {
+        'DOMAIN-SUFFIX': '如 googleapis.com',
+        'DOMAIN': '如 api.github.com',
+        'DOMAIN-KEYWORD': '如 google',
+        'IP-CIDR': '如 192.168.1.0/24 或 192.168.201.78/32',
+        'IP-CIDR6': '如 fe80::1/128 或 2001:db8::/64',
+        'GEOIP': '如 CN',
+        'MATCH': 'MATCH 无需匹配内容',
+      };
 
-    document.getElementById('saveRulesBtn').onclick = async () => {
-      try {
-        const lines = document.getElementById('extraRulesInput').value
+      const state = {
+        entries: [],
+        view: 'visual',
+        savedText: '',
+        dirty: false,
+        nextId: 1,
+      };
+      let els = {};
+
+      function uid() {
+        return 'rule-' + (state.nextId++);
+      }
+
+      function makeInvalid(raw, error) {
+        return { id: uid(), kind: 'invalid', raw, error };
+      }
+
+      function parseLine(rawLine) {
+        const line = String(rawLine ?? '').trim();
+        if (!line) return null;
+        if (line.startsWith('#')) {
+          return { id: uid(), kind: 'comment', raw: line };
+        }
+        const parts = line.split(',').map((s) => s.trim());
+        const first = (parts[0] || '').toUpperCase();
+
+        if (first === 'MATCH') {
+          const action = (parts[1] || '').toUpperCase();
+          if (parts.length !== 2 || !ACTIONS.includes(action)) {
+            return makeInvalid(line, 'MATCH 规则应为 MATCH,ACTION');
+          }
+          return { id: uid(), kind: 'rule', type: 'MATCH', pattern: '', action };
+        }
+
+        if (parts.length < 3) {
+          return makeInvalid(line, '规则应为 TYPE,PATTERN,ACTION');
+        }
+
+        const type = first;
+        const action = (parts[parts.length - 1] || '').toUpperCase();
+        const pattern = parts.slice(1, -1).join(',').trim();
+
+        if (!TYPES.includes(type)) {
+          return makeInvalid(line, '未知规则类型：' + type);
+        }
+        if (!ACTIONS.includes(action)) {
+          return makeInvalid(line, '未知动作：' + action);
+        }
+        if (!pattern) {
+          return makeInvalid(line, '匹配内容不能为空');
+        }
+        return { id: uid(), kind: 'rule', type, pattern, action };
+      }
+
+      function parseText(text) {
+        return String(text ?? '')
           .split(/\r?\n/)
-          .map((s) => s.trim())
+          .map(parseLine)
           .filter(Boolean);
-        const data = await api('/api/settings', 'POST', { extraRules: lines });
-        renderState(data.state);
-        document.getElementById('testResult').textContent = `已保存 ${lines.length} 条自定义规则`;
-      } catch (err) {
-        showError('保存规则失败', err);
       }
-    };
 
-    document.getElementById('copyLaunchBtn').onclick = async () => {
-      try {
-        const cmd = document.getElementById('launchCmdInput').value;
-        await navigator.clipboard.writeText(cmd);
-        document.getElementById('testResult').textContent = '已复制 PowerShell 启动命令';
-      } catch (err) {
-        showError('复制失败', err);
+      function serializeEntry(entry) {
+        if (entry.kind === 'rule') {
+          if (entry.type === 'MATCH') return `MATCH,${entry.action}`;
+          return `${entry.type},${String(entry.pattern || '').trim()},${entry.action}`;
+        }
+        return String(entry.raw || '').trim();
       }
-    };
+
+      function serializeEntries(entries = state.entries) {
+        return entries.map(serializeEntry).filter(Boolean);
+      }
+
+      function currentText() {
+        return serializeEntries().join('\n');
+      }
+
+      function syncRawText() {
+        if (els.rawText && state.view !== 'raw') {
+          els.rawText.value = currentText();
+        }
+      }
+
+      function refreshDirty() {
+        state.dirty = currentText() !== state.savedText;
+        syncRawText();
+      }
+
+      function createOption(value, label) {
+        const opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = label;
+        return opt;
+      }
+
+      function createRuleRow(entry) {
+        const row = document.createElement('div');
+        row.className = 'rule-row';
+        if (entry.type !== 'MATCH' && !entry.pattern.trim()) {
+          row.classList.add('is-invalid');
+        }
+
+        const typeSel = document.createElement('select');
+        typeSel.className = 'rule-select';
+        TYPES.forEach((t) => typeSel.appendChild(createOption(t, t)));
+        typeSel.value = entry.type;
+        typeSel.addEventListener('change', () => {
+          entry.type = typeSel.value;
+          if (entry.type === 'MATCH') entry.pattern = '';
+          refreshDirty();
+          render();
+        });
+
+        const patternInput = document.createElement('input');
+        patternInput.type = 'text';
+        patternInput.className = 'rule-pattern-input rule-input';
+        patternInput.value = entry.pattern;
+        patternInput.placeholder = PLACEHOLDERS[entry.type] || '';
+        patternInput.disabled = entry.type === 'MATCH';
+        patternInput.addEventListener('input', () => {
+          entry.pattern = patternInput.value;
+          row.classList.toggle('is-invalid', entry.type !== 'MATCH' && !entry.pattern.trim());
+          refreshDirty();
+        });
+
+        const actionSel = document.createElement('select');
+        actionSel.className = 'rule-select';
+        ACTIONS.forEach((a) => actionSel.appendChild(createOption(a, a)));
+        actionSel.value = entry.action;
+        actionSel.addEventListener('change', () => {
+          entry.action = actionSel.value;
+          refreshDirty();
+          render();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'rule-delete-btn';
+        delBtn.title = '删除规则';
+        delBtn.textContent = '×';
+        delBtn.addEventListener('click', () => {
+          state.entries = state.entries.filter((item) => item.id !== entry.id);
+          refreshDirty();
+          render();
+        });
+
+        row.append(typeSel, patternInput, actionSel, delBtn);
+        return row;
+      }
+
+      function createOtherRow(entry) {
+        const row = document.createElement('div');
+        row.className = 'rule-other-row';
+
+        const left = document.createElement('div');
+        const code = document.createElement('code');
+        code.textContent = entry.raw;
+        left.appendChild(code);
+
+        if (entry.kind === 'invalid' && entry.error) {
+          const err = document.createElement('span');
+          err.className = 'rule-other-error';
+          err.textContent = entry.error;
+          left.appendChild(err);
+        }
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'rule-delete-btn';
+        delBtn.title = '删除此行';
+        delBtn.textContent = '×';
+        delBtn.addEventListener('click', () => {
+          state.entries = state.entries.filter((item) => item.id !== entry.id);
+          refreshDirty();
+          render();
+        });
+
+        row.append(left, delBtn);
+        return row;
+      }
+
+      function renderGroups() {
+        if (!els.groups) return;
+        els.groups.innerHTML = '';
+
+        const grouped = { PROXY: [], DIRECT: [], REJECT: [] };
+        const others = [];
+
+        state.entries.forEach((entry) => {
+          if (entry.kind === 'rule' && ACTIONS.includes(entry.action)) {
+            grouped[entry.action].push(entry);
+          } else {
+            others.push(entry);
+          }
+        });
+
+        ACTIONS.forEach((action) => {
+          const section = document.createElement('section');
+          section.className = 'rule-group rule-group-' + action.toLowerCase();
+
+          const header = document.createElement('div');
+          header.className = 'rule-group-header';
+          const title = document.createElement('span');
+          title.textContent = ACTION_LABEL[action];
+          const count = document.createElement('span');
+          count.className = 'rule-group-count';
+          count.textContent = `${grouped[action].length} 条`;
+          header.append(title, count);
+
+          const list = document.createElement('div');
+          list.className = 'rule-list';
+
+          if (grouped[action].length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'rule-empty';
+            empty.textContent = `暂无${ACTION_LABEL[action]}`;
+            list.appendChild(empty);
+          } else {
+            grouped[action].forEach((entry) => list.appendChild(createRuleRow(entry)));
+          }
+
+          section.append(header, list);
+          els.groups.appendChild(section);
+        });
+
+        if (others.length > 0) {
+          const section = document.createElement('section');
+          section.className = 'rule-group rule-group-other';
+
+          const header = document.createElement('div');
+          header.className = 'rule-group-header';
+          const title = document.createElement('span');
+          title.textContent = '其他 / 待修正';
+          const count = document.createElement('span');
+          count.className = 'rule-group-count';
+          count.textContent = `${others.length} 条`;
+          header.append(title, count);
+
+          const list = document.createElement('div');
+          list.className = 'rule-list';
+          others.forEach((entry) => list.appendChild(createOtherRow(entry)));
+
+          section.append(header, list);
+          els.groups.appendChild(section);
+        }
+      }
+
+      function render() {
+        if (!els.editor) return;
+        if (els.visualView) els.visualView.hidden = state.view !== 'visual';
+        if (els.rawView) els.rawView.hidden = state.view !== 'raw';
+
+        if (els.tabs) {
+          els.tabs.querySelectorAll('[data-rule-view]').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.ruleView === state.view);
+          });
+        }
+
+        if (els.rawText) {
+          els.rawText.value = currentText();
+        }
+        renderGroups();
+      }
+
+      function setView(view) {
+        if (view === state.view) return;
+        if (view === 'visual' && els.rawText) {
+          state.entries = parseText(els.rawText.value);
+        } else if (view === 'raw' && els.rawText) {
+          els.rawText.value = currentText();
+        }
+        state.view = view;
+        refreshDirty();
+        render();
+      }
+
+      function updateAddPlaceholder() {
+        if (!els.addType || !els.addPattern) return;
+        const type = els.addType.value;
+        if (type === 'MATCH') {
+          els.addPattern.value = '';
+          els.addPattern.disabled = true;
+          els.addPattern.placeholder = PLACEHOLDERS.MATCH;
+        } else {
+          els.addPattern.disabled = false;
+          els.addPattern.placeholder = PLACEHOLDERS[type] || '';
+        }
+      }
+
+      function addRuleFromForm() {
+        if (!els.addType || !els.addPattern || !els.addAction) return;
+        const type = els.addType.value;
+        const action = els.addAction.value;
+        const pattern = els.addPattern.value.trim();
+
+        if (type !== 'MATCH' && !pattern) {
+          els.addPattern.focus();
+          showToast('请输入匹配内容', true);
+          return;
+        }
+
+        state.entries.push({
+          id: uid(),
+          kind: 'rule',
+          type,
+          pattern: type === 'MATCH' ? '' : pattern,
+          action,
+        });
+
+        els.addPattern.value = '';
+        if (type !== 'MATCH') els.addPattern.focus();
+        refreshDirty();
+        render();
+        showToast('已添加规则，请点击「保存规则」生效');
+      }
+
+      function appendRules(lines) {
+        const existingSet = new Set(serializeEntries());
+        let added = 0;
+        for (const raw of lines || []) {
+          const trimmed = String(raw || '').trim();
+          if (!trimmed || existingSet.has(trimmed)) continue;
+          const entry = parseLine(trimmed);
+          if (entry) {
+            state.entries.push(entry);
+            existingSet.add(trimmed);
+            added++;
+          }
+        }
+        if (added > 0) {
+          refreshDirty();
+          render();
+        }
+        return added;
+      }
+
+      async function saveRules() {
+        try {
+          if (state.view === 'raw' && els.rawText) {
+            state.entries = parseText(els.rawText.value);
+          }
+          const lines = serializeEntries();
+          const data = await api('/api/settings', 'POST', { extraRules: lines });
+          state.entries = parseText((data.state.extraRules || []).join('\n'));
+          state.savedText = currentText();
+          state.dirty = false;
+          renderState(data.state);
+          const msg = `已保存 ${lines.length} 条自定义规则`;
+          document.getElementById('testResult').textContent = msg;
+          showToast(msg);
+        } catch (err) {
+          showError('保存规则失败', err);
+        }
+      }
+
+      function setStateFromServer(extraRules, force = false) {
+        if (state.dirty && !force) return;
+        const text = Array.isArray(extraRules)
+          ? extraRules.filter((x) => typeof x === 'string').join('\n')
+          : '';
+        state.entries = parseText(text);
+        state.savedText = currentText();
+        state.dirty = false;
+        if (els.editor) render();
+      }
+
+      function init() {
+        els = {
+          editor: document.getElementById('ruleEditor'),
+          visualView: document.getElementById('ruleVisualView'),
+          rawView: document.getElementById('ruleRawView'),
+          tabs: document.getElementById('ruleViewTabs'),
+          groups: document.getElementById('ruleGroups'),
+          rawText: document.getElementById('extraRulesInput'),
+          saveBtn: document.getElementById('saveRulesBtn'),
+          addForm: document.getElementById('ruleAddForm'),
+          addType: document.getElementById('ruleAddType'),
+          addPattern: document.getElementById('ruleAddPattern'),
+          addAction: document.getElementById('ruleAddAction'),
+        };
+        if (!els.editor) return;
+
+        TYPES.forEach((t) => els.addType.appendChild(createOption(t, t)));
+        els.addType.value = 'DOMAIN-SUFFIX';
+        ACTIONS.forEach((a) => els.addAction.appendChild(createOption(a, a)));
+        els.addAction.value = 'PROXY';
+
+        els.addType.addEventListener('change', updateAddPlaceholder);
+        updateAddPlaceholder();
+
+        els.addForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          addRuleFromForm();
+        });
+
+        els.tabs.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-rule-view]');
+          if (!btn) return;
+          setView(btn.dataset.ruleView);
+        });
+
+        els.rawText.addEventListener('input', () => {
+          state.entries = parseText(els.rawText.value);
+          state.dirty = currentText() !== state.savedText;
+        });
+
+        els.saveBtn.addEventListener('click', saveRules);
+
+        const chips = document.getElementById('exampleChips');
+        if (chips) {
+          chips.addEventListener('click', (e) => {
+            const chip = e.target.closest('button[data-rules]');
+            if (!chip) return;
+            const rules = chip.getAttribute('data-rules').split('|').filter(Boolean);
+            const added = appendRules(rules);
+            showToast(added > 0 ? `已追加 ${added} 条示例规则，请点击「保存规则」` : '该示例规则已存在');
+          });
+        }
+
+        render();
+      }
+
+      window.RuleEditor = {
+        setStateFromServer,
+        appendRules,
+        getExtraRules: () => serializeEntries(),
+        isDirty: () => state.dirty,
+      };
+
+      init();
+    })();
 
     document.getElementById('shutdownBtn').onclick = async () => {
       if (!confirm('确认退出后台代理与面板服务？退出后可通过桌面快捷方式重新拉起。')) return;
@@ -434,8 +1844,10 @@
         document.getElementById('toggleBtn').textContent = '服务已退出';
         document.getElementById('toggleBtn').disabled = true;
         document.getElementById('shutdownBtn').disabled = true;
+        document.getElementById('statusDot').className = 'status-dot';
         document.getElementById('inboundInfo').textContent = '服务已停止';
         document.getElementById('testResult').textContent = '后台服务已退出，可关闭本页面。';
+        showToast('后台服务已退出');
       } catch (err) {
         showError('退出服务失败', err);
       }
@@ -453,7 +1865,7 @@
         }
       }, 2000);
     }).catch((e) => {
-      document.getElementById('testResult').textContent = '初始化失败: ' + e.message;
+      showError('初始化失败', e);
     });
   </script>
 </body>

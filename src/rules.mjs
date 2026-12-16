@@ -369,7 +369,7 @@ export class RuleEngine {
       return { action: 'DIRECT', matched: 'builtin:CN/private' };
     }
 
-    // 5. Default: undecided (auto RTT or mode=on)
+    // 5. Default: undecided (fallback to mode: rule -> DIRECT, proxy -> PROXY)
     return { action: null, matched: 'default' };
   }
 }

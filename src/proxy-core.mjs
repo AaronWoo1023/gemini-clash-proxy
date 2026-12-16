@@ -5,7 +5,7 @@ import path from 'node:path';
 import net from 'node:net';
 import tls from 'node:tls';
 import dns from 'node:dns/promises';
-import { ConfigStore, atomicWriteFile } from './config.mjs';
+import { ConfigStore, PANEL_MODES, atomicWriteFile } from './config.mjs';
 import { parseSubscription } from './yaml.mjs';
 import { RuleEngine, normalizeHost } from './rules.mjs';
 import { connectTcp, connectUpstream } from './connectors.mjs';
@@ -83,7 +83,7 @@ export class ProxyCore {
   }
 
   setMode(mode) {
-    if (!['auto', 'on', 'off'].includes(mode)) {
+    if (!PANEL_MODES.includes(mode)) {
       throw new Error(`Invalid mode: ${mode}`);
     }
     this.store.panel.mode = mode;
@@ -100,7 +100,7 @@ export class ProxyCore {
 
   updateSettings(patch) {
     if (typeof patch.enabled === 'boolean') this.store.panel.enabled = patch.enabled;
-    if (patch.mode && ['auto', 'on', 'off'].includes(patch.mode)) this.store.panel.mode = patch.mode;
+    if (patch.mode && PANEL_MODES.includes(patch.mode)) this.store.panel.mode = patch.mode;
     if (patch.auto && typeof patch.auto === 'object') {
       if (Number.isFinite(Number(patch.auto.directThresholdMs))) {
         this.store.panel.auto.directThresholdMs = Math.max(50, Number(patch.auto.directThresholdMs));
@@ -158,58 +158,42 @@ export class ProxyCore {
 
   async decide(rawHost, port = 443, channel = 'inbound') {
     const host = normalizeHost(rawHost);
-    if (!this.store.panel.enabled || this.store.panel.mode === 'off') {
-      const res = { action: 'DIRECT', reason: 'disabled/off', rttMs: null };
+
+    if (!this.store.panel.enabled) {
+      const res = { action: 'DIRECT', reason: 'disabled', rttMs: null };
       this._logDecision({ host, port, channel, ...res });
       return res;
     }
 
+    // 两种模式都先执行规则引擎；DNS 解析用于订阅规则和内置规则的 IP 匹配。
     let resolvedIp = null;
     if (host && !net.isIP(host)) {
       try {
         const lookup = await dns.lookup(host);
         resolvedIp = lookup.address;
       } catch {
-        // Ignore DNS failure; rule engine / proxy will handle
+        // Ignore DNS failure; rule engine will handle
       }
     }
 
     const ruleRes = this.ruleEngine.evaluate(host, resolvedIp);
+
+    // 规则命中（PROXY / DIRECT / REJECT）在两种模式下都必须遵守。
     if (ruleRes.action) {
       const res = { action: ruleRes.action, reason: ruleRes.matched, rttMs: null };
       this._logDecision({ host, port, channel, ...res });
       return res;
     }
 
-    if (this.store.panel.mode === 'on') {
-      const res = { action: 'PROXY', reason: 'mode=on', rttMs: null };
+    // 规则未命中或 excludeRules 跳过后，按当前模式兜底。
+    const mode = this.store.panel.mode === 'proxy' ? 'proxy' : 'rule';
+    if (mode === 'proxy') {
+      const res = { action: 'PROXY', reason: 'mode=proxy', rttMs: null };
       this._logDecision({ host, port, channel, ...res });
       return res;
     }
 
-    // auto mode: check RTT cache
-    const cached = this.rttCache.get(host);
-    if (cached && cached.expiresAt > Date.now()) {
-      const res = { action: cached.action, reason: 'auto:cache', rttMs: cached.rttMs };
-      this._logDecision({ host, port, channel, ...res });
-      return res;
-    }
-
-    const threshold = this.store.panel.auto?.directThresholdMs ?? 1500;
-    const ttlMs = (this.store.panel.auto?.cacheSeconds ?? 600) * 1000;
-    const probe = await this._probeDirectRtt(host, port, threshold);
-    const action = probe.ok && probe.rttMs <= threshold ? 'DIRECT' : 'PROXY';
-    const reason = probe.ok ? `auto:rtt(${probe.rttMs}ms<=${threshold}ms)` : 'auto:probe-failed';
-
-    if (ttlMs > 0) {
-      this.rttCache.set(host, {
-        action,
-        rttMs: probe.rttMs,
-        expiresAt: Date.now() + ttlMs,
-      });
-    }
-
-    const res = { action, reason, rttMs: probe.rttMs };
+    const res = { action: 'DIRECT', reason: 'mode=rule:direct', rttMs: null };
     this._logDecision({ host, port, channel, ...res });
     return res;
   }

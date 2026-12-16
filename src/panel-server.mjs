@@ -154,8 +154,8 @@ export class PanelServer {
     }
 
     if (pathname === '/api/mode') {
-      if (!['auto', 'on', 'off'].includes(body.mode)) {
-        throw new PanelInputError('mode must be auto, on, or off');
+      if (!['rule', 'proxy'].includes(body.mode)) {
+        throw new PanelInputError('mode must be rule or proxy');
       }
       this.core.setMode(body.mode);
       this._sendJson(res, 200, { ok: true, mode: this.core.store.panel.mode });

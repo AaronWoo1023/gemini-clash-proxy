@@ -53,7 +53,7 @@ test('ProxyCore routes through upstream HTTP proxy when rule forces PROXY and re
   core._reloadSubscriptionFromDisk();
   core.updateSettings({
     enabled: true,
-    mode: 'auto',
+    mode: 'rule',
     extraRules: ['IP-CIDR,127.0.0.1/32,PROXY'],
   });
 
@@ -100,6 +100,86 @@ test('ProxyCore preserves runtimeMeta panelUrl across inbound restart and reject
       sock.on('error', reject);
     });
     assert.ok(resp.startsWith('HTTP/1.1 400 Bad Request'));
+  } finally {
+    await core.stopInbound();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('ProxyCore obeys rules in both modes and applies mode fallback only when unmatched', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gcp-modes-'));
+  const core = new ProxyCore({ dataDir: tmpDir });
+
+  try {
+    // 1. 规则模式：命中 PROXY / DIRECT / REJECT 都按规则执行
+    core.updateSettings({
+      enabled: true,
+      mode: 'rule',
+      extraRules: [
+        'DOMAIN-SUFFIX,rule-proxy.invalid,PROXY',
+        'DOMAIN-SUFFIX,rule-direct.invalid,DIRECT',
+        'DOMAIN-SUFFIX,rule-reject.invalid,REJECT',
+      ],
+    });
+
+    let res = await core.decide('a.rule-proxy.invalid', 443, 'test');
+    assert.equal(res.action, 'PROXY');
+
+    res = await core.decide('a.rule-direct.invalid', 443, 'test');
+    assert.equal(res.action, 'DIRECT');
+
+    res = await core.decide('a.rule-reject.invalid', 443, 'test');
+    assert.equal(res.action, 'REJECT');
+
+    // 2. 规则模式：未命中任何规则 -> DIRECT
+    res = await core.decide('unmatched-rule.invalid', 443, 'test');
+    assert.equal(res.action, 'DIRECT');
+    assert.equal(res.reason, 'mode=rule:direct');
+
+    // 3. 代理模式：命中自定义 DIRECT / REJECT 仍必须遵守
+    core.updateSettings({
+      enabled: true,
+      mode: 'proxy',
+      extraRules: [
+        'DOMAIN-SUFFIX,proxy-direct.invalid,DIRECT',
+        'DOMAIN-SUFFIX,proxy-reject.invalid,REJECT',
+      ],
+    });
+
+    res = await core.decide('a.proxy-direct.invalid', 443, 'test');
+    assert.equal(res.action, 'DIRECT');
+
+    res = await core.decide('a.proxy-reject.invalid', 443, 'test');
+    assert.equal(res.action, 'REJECT');
+
+    // 4. 代理模式：内置国内/内网规则 -> DIRECT
+    core.updateSettings({
+      enabled: true,
+      mode: 'proxy',
+      extraRules: [],
+    });
+
+    res = await core.decide('192.168.1.1', 443, 'test');
+    assert.equal(res.action, 'DIRECT');
+    assert.match(res.reason, /^builtin:/);
+
+    // 5. 代理模式：未命中任何规则 -> PROXY
+    res = await core.decide('unmatched-proxy.invalid', 443, 'test');
+    assert.equal(res.action, 'PROXY');
+    assert.equal(res.reason, 'mode=proxy');
+
+    // 6. 总开关关闭：两种模式都 DIRECT
+    for (const mode of ['rule', 'proxy']) {
+      core.updateSettings({
+        enabled: false,
+        mode,
+        extraRules: ['DOMAIN-SUFFIX,should-not-proxy.invalid,PROXY'],
+      });
+
+      res = await core.decide('should-not-proxy.invalid', 443, 'test');
+      assert.equal(res.action, 'DIRECT');
+      assert.equal(res.reason, 'disabled');
+    }
   } finally {
     await core.stopInbound();
     fs.rmSync(tmpDir, { recursive: true, force: true });
