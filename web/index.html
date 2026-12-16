@@ -744,6 +744,78 @@
       color: var(--accent);
     }
 
+    /* App Proxy Shortcuts Card */
+    .shortcut-form {
+      display: grid;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+    }
+
+    .shortcut-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .shortcut-fields {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) minmax(200px, 1.4fr);
+      gap: 8px;
+    }
+
+    .shortcut-options {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 2px;
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      padding: 0;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .shortcut-tip {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+
+    @media (max-width: 760px) {
+      .shortcut-row,
+      .shortcut-fields {
+        grid-template-columns: 1fr;
+      }
+    }
+
     /* Tables */
     .table-wrap {
       max-height: 320px;
@@ -1080,6 +1152,71 @@
           </div>
         </div>
       </details>
+    </div>
+
+    <div class="card" id="shortcutsCard">
+      <div class="card-header">
+        <h2><span class="dot"></span>应用代理快捷方式</h2>
+        <span class="sub">一键创建走本地代理节点启动的桌面快捷方式</span>
+      </div>
+
+      <form id="shortcutForm" class="shortcut-form">
+        <div class="shortcut-row">
+          <input
+            id="appExePath"
+            type="text"
+            class="mono"
+            placeholder="目标应用路径，例如 C:\Program Files\Google\Chrome\Application\chrome.exe"
+            autocomplete="off"
+          />
+          <button type="button" id="pickExeBtn">浏览选择 .exe</button>
+        </div>
+
+        <div class="shortcut-fields">
+          <input
+            id="appShortcutName"
+            type="text"
+            placeholder="快捷方式名称，例如 Chrome（代理）"
+            autocomplete="off"
+          />
+          <input
+            id="appExtraArgs"
+            type="text"
+            class="mono"
+            placeholder="附加启动参数（可选），例如 --incognito"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="shortcut-options">
+          <div class="checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="passProxyFlagChk" checked />
+              <span>附带 --proxy-server 参数（适配 Chrome / Electron / IDE）</span>
+            </label>
+          </div>
+          <button type="submit" id="createShortcutBtn" class="primary">创建桌面快捷方式</button>
+        </div>
+      </form>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:170px;">名称</th>
+              <th>目标应用</th>
+              <th style="width:130px;">状态</th>
+              <th style="width:80px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="shortcutsBody">
+            <tr class="empty-row"><td colspan="4">暂无通过面板创建的桌面代理快捷方式</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="shortcut-tip">
+        提示：双击桌面快捷方式时会自动确保本地代理服务在后台启动，并通过当前选中的代理节点与分流规则运行应用。
+      </div>
     </div>
 
     <div class="card">
@@ -1853,8 +1990,111 @@
       }
     };
 
+    function renderShortcuts(shortcuts) {
+      const body = document.getElementById('shortcutsBody');
+      if (!body) return;
+      if (!shortcuts || !shortcuts.length) {
+        body.innerHTML = `<tr class="empty-row"><td colspan="4">暂无通过面板创建的桌面代理快捷方式</td></tr>`;
+        return;
+      }
+      body.innerHTML = shortcuts.map((s) => {
+        const statusBadge = `<span class="badge ${s.desktopExists ? 'ok' : 'warn'}">${s.desktopExists ? '桌面已创建' : '桌面已移除'}</span>`;
+        return `<tr>
+          <td style="font-weight:600;">${esc(s.name)}</td>
+          <td class="mono" style="word-break:break-all;">${esc(s.exePath)}${s.extraArgs ? ` <span class="sub">${esc(s.extraArgs)}</span>` : ''}</td>
+          <td>${statusBadge}</td>
+          <td><button type="button" class="sm danger" data-delete-shortcut="${esc(s.id)}">删除</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function loadShortcuts() {
+      try {
+        const data = await api('/api/shortcuts');
+        renderShortcuts(data.shortcuts || []);
+      } catch {
+        // Ignore if endpoint unavailable
+      }
+    }
+
+    document.getElementById('pickExeBtn').onclick = async () => {
+      const btn = document.getElementById('pickExeBtn');
+      btn.disabled = true;
+      btn.textContent = '选择中...';
+      try {
+        const data = await api('/api/shortcuts/pick', 'POST', {});
+        if (data.path) {
+          document.getElementById('appExePath').value = data.path;
+          const nameInput = document.getElementById('appShortcutName');
+          if (!nameInput.value.trim()) {
+            const base = data.path.split(/[\\/]/).pop() || '';
+            nameInput.value = base.replace(/\.(exe|bat|cmd)$/i, '');
+          }
+          showToast('已选择应用路径');
+        }
+      } catch (err) {
+        showError('选择应用失败', err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '浏览选择 .exe';
+      }
+    };
+
+    document.getElementById('shortcutForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const exePath = document.getElementById('appExePath').value.trim();
+      const name = document.getElementById('appShortcutName').value.trim();
+      const extraArgs = document.getElementById('appExtraArgs').value.trim();
+      const passProxyFlag = document.getElementById('passProxyFlagChk').checked;
+
+      if (!exePath) {
+        showToast('请先输入或选择目标应用路径', true);
+        document.getElementById('appExePath').focus();
+        return;
+      }
+      if (!name) {
+        showToast('请输入快捷方式名称', true);
+        document.getElementById('appShortcutName').focus();
+        return;
+      }
+
+      const btn = document.getElementById('createShortcutBtn');
+      btn.disabled = true;
+      btn.textContent = '创建中...';
+      try {
+        const data = await api('/api/shortcuts/create', 'POST', {
+          name,
+          exePath,
+          extraArgs,
+          passProxyFlag,
+        });
+        renderShortcuts(data.shortcuts || []);
+        showToast(`已创建桌面快捷方式：${name}`);
+      } catch (err) {
+        showError('创建快捷方式失败', err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '创建桌面快捷方式';
+      }
+    });
+
+    document.getElementById('shortcutsBody').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-delete-shortcut]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-delete-shortcut');
+      if (!id) return;
+      try {
+        const data = await api('/api/shortcuts/delete', 'POST', { id });
+        renderShortcuts(data.shortcuts || []);
+        showToast('已删除代理快捷方式');
+      } catch (err) {
+        showError('删除快捷方式失败', err);
+      }
+    });
+
     let pollTimer = null;
     loadState().then(() => {
+      loadShortcuts();
       pollTimer = setInterval(async () => {
         if (document.hidden) return;
         try {
